@@ -8,6 +8,7 @@ import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
 import { executeScenario } from "../../core/scenario-engine.mjs";
 import { createReport, addCheck, recordFileEvidence, finalizeReport } from "../../core/report.mjs";
 import { inspectManifest } from "../../core/manifest-validator.mjs";
+import { inspectPluginJar, compareDescriptorToManifest } from "../../core/discovery.mjs";
 
 function resolvePluginArtifact(manifest, cliPath) {
   const candidate=cliPath||manifest.artifact?.path;
@@ -263,6 +264,10 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
   const pluginJar=resolvePluginArtifact(manifest,options.pluginJar);
   const pluginHash=fileSha256(pluginJar);
+  const discovered=inspectPluginJar(pluginJar);
+  const discoveryComparisons=discovered.descriptors.map(descriptor=>compareDescriptorToManifest(descriptor,manifest));
+  const discoveryFindings=discoveryComparisons.flatMap(comparison=>comparison.findings);
+  const highDiscoveryFindings=discoveryFindings.filter(finding=>finding.severity==="high");
   const bridgeJar=path.resolve(manifest.execution.permissionBridgeJarPath);
   if(!fs.existsSync(bridgeJar)) throw new Error("QA permission bridge JAR missing: "+bridgeJar);
   const bridgeHash=fileSha256(bridgeJar);
@@ -283,11 +288,27 @@ export async function runMinecraftMatrix(manifest, options={}) {
       commit:options.commit||process.env.GITHUB_SHA||"local"},
     {contract:3,version:options.runnerVersion||"0.1.0"}
   );
-  const requiredEvidence=["serverLogs","junit","metrics","artifact"];
+  const requiredEvidence=["serverLogs","junit","metrics","artifact","discovery"];
   if(manifest.evidence?.clientLogs===true) requiredEvidence.push("clientLogs");
   if(manifest.evidence?.jfr===true) requiredEvidence.push("jfr");
+  const discoveryFile=path.join(outputDir,"plugin-discovery.json");
+  fs.writeFileSync(discoveryFile,JSON.stringify({
+    artifactSha256:pluginHash,
+    descriptors:discovered.descriptors,
+    comparisons:discoveryComparisons,
+    findings:discoveryFindings
+  },null,2)+"\n");
+  recordFileEvidence(report,"plugin-discovery","discovery",discoveryFile);
+  addCheck(report,{
+    id:"discovery.descriptor-inventory",
+    status:highDiscoveryFindings.length===0?"passed":"failed",
+    required:true,
+    evidence:"plugin-discovery",
+    details:highDiscoveryFindings.map(f=>f.message).join("; ")||"JAR descriptor inventory matches the declared manifest."
+  });
+
   const metrics=[];
-  let scenarioFailure=false;
+  let scenarioFailure=highDiscoveryFindings.length>0;
 
   const matrix=manifest.platforms.filter(p=>p.required===true&&["Paper","Spigot"].includes(p.name));
   for(const platform of matrix) {
