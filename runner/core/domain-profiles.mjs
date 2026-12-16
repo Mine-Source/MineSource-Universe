@@ -1,77 +1,118 @@
-const COMMON = ["invalid-input","missing-input","boundaries","permission-denial","duplicate","replay","concurrency","stale-state","disconnect","persistence-failure","rollback","privacy-leak"];
+const COMMON_DIMENSIONS = [
+  "invalid-input","missing-input","boundaries","permission-denial","duplicate","replay",
+  "concurrency","stale-state","disconnect","persistence-failure","rollback","privacy-leak"
+];
 
-export const DOMAIN_PROFILES = Object.freeze({
+const PROFILES = {
   chat: {
-    requiredInventory:["commands","permissions","messageSources","integrations"],
-    requiredDimensions:["rate-limit","resource-exhaustion"],
-    scenarios:["private-message-routing","public-channel-routing","mute-and-bypass","filter-abuse","offline-target"]
+    "private-messaging": { inventory:["messageSources"], scenarios:["private-message-routing"], dimensions:["privacy-leak"] },
+    "public-channels": { inventory:["messageSources","permissions"], scenarios:["public-channel-routing"], dimensions:["privacy-leak"] },
+    "moderation": { inventory:["commands","permissions","events"], scenarios:["mute-and-bypass","offline-target"], dimensions:["permission-denial","stale-state"] },
+    "filters": { inventory:["configuration","events"], scenarios:["filter-abuse","rate-limit-budget"], dimensions:["invalid-input","rate-limit"] }
   },
   economy: {
-    requiredInventory:["commands","permissions","integrations","events","configuration"],
-    requiredDimensions:["concurrency","persistence-failure","rollback","duplicate","replay","boundaries"],
-    scenarios:["atomic-debit-credit","double-spend-race","negative-overflow-nan","provider-unavailable","crash-consistency"]
+    "transactions": { inventory:["commands","permissions","events","configuration"], scenarios:["atomic-debit-credit","double-spend-race","negative-overflow-nan","crash-consistency"], dimensions:["boundaries","concurrency","persistence-failure","rollback","duplicate","replay"] },
+    "providers": { inventory:["integrations"], scenarios:["provider-unavailable"], dimensions:["integration-absent","integration-incompatible"] },
+    "gui-shop": { inventory:["gui"], scenarios:["shop-gui-purchase-and-rollback"], dimensions:["stale-state","duplicate","rollback"] }
   },
   warp: {
-    requiredInventory:["commands","permissions","features","gui","integrations","configuration"],
-    requiredDimensions:["cross-world","integration-absent","rate-limit","resource-exhaustion","reload-disable"],
-    scenarios:["safe-location","world-border-and-claim","async-chunk-loading","logout-during-teleport","cooldown-and-refund","no-safe-location"]
+    "teleport": { inventory:["commands","permissions","features","configuration"], scenarios:["safe-location","world-border-and-claim","async-chunk-loading","logout-during-teleport","no-safe-location"], dimensions:["cross-world","disconnect","resource-exhaustion","reload-disable"] },
+    "paid-warps": { inventory:["integrations","events"], scenarios:["cooldown-and-refund"], dimensions:["integration-absent","rollback","duplicate"] },
+    "warp-gui": { inventory:["gui"], scenarios:["warp-gui-navigation-and-action"], dimensions:["stale-state","permission-denial","duplicate"] }
   },
   games: {
-    requiredInventory:["commands","permissions","features","gui","events","integrations","configuration"],
-    requiredDimensions:["duplicate","replay","concurrency","disconnect","rollback","resource-exhaustion"],
-    scenarios:["lobby-to-round-lifecycle","disconnect-and-rejoin","team-and-spectator-isolation","exactly-once-reward","arena-cleanup"]
+    "game-lifecycle": { inventory:["features","events"], scenarios:["lobby-to-round-lifecycle","disconnect-and-rejoin","arena-cleanup"], dimensions:["disconnect","rollback","reload-disable"] },
+    "teams-and-spectators": { inventory:["permissions","gui"], scenarios:["team-and-spectator-isolation"], dimensions:["permission-denial","privacy-leak","stale-state"] },
+    "rewards": { inventory:["integrations","events"], scenarios:["exactly-once-reward"], dimensions:["concurrency","duplicate","replay","rollback"] }
   },
   cosmetics: {
-    requiredInventory:["commands","permissions","features","gui","integrations","configuration","events"],
-    requiredDimensions:["duplicate","replay","persistence-failure","rollback","resource-exhaustion"],
-    scenarios:["ownership-validation","purchase-rollback","equip-and-unequip","quit-cleanup","particle-budget"]
+    "ownership": { inventory:["features","configuration"], scenarios:["ownership-validation"], dimensions:["permission-denial","invalid-input","persistence-failure"] },
+    "purchases": { inventory:["integrations","events"], scenarios:["purchase-rollback","equip-and-unequip"], dimensions:["duplicate","replay","rollback","persistence-failure"] },
+    "visual-effects": { inventory:["events"], scenarios:["quit-cleanup","particle-budget"], dimensions:["disconnect","resource-exhaustion"] },
+    "cosmetics-gui": { inventory:["gui"], scenarios:["cosmetics-gui-navigation"], dimensions:["stale-state","permission-denial"] }
   },
   admin: {
-    requiredInventory:["commands","permissions","gui","integrations","messageSources","configuration"],
-    requiredDimensions:["permission-denial","privacy-leak","wrong-sender","stale-state","duplicate"],
-    scenarios:["console-vs-player-sender","role-escalation","private-admin-response","destructive-confirmation","provider-fallback"]
+    "admin-commands": { inventory:["commands","permissions"], scenarios:["console-vs-player-sender","role-escalation"], dimensions:["wrong-sender","permission-denial"] },
+    "admin-messages": { inventory:["messageSources"], scenarios:["private-admin-response"], dimensions:["privacy-leak"] },
+    "destructive-actions": { inventory:["commands","gui"], scenarios:["destructive-confirmation"], dimensions:["stale-state","duplicate"] },
+    "providers": { inventory:["integrations"], scenarios:["provider-fallback"], dimensions:["integration-absent","integration-incompatible"] }
   },
   core: {
-    requiredInventory:["commands","permissions","features","events","configuration","publicApis"],
-    requiredDimensions:["reload-disable","resource-exhaustion","cross-world","disconnect","concurrency"],
-    scenarios:["enable-disable-reload","task-and-listener-cleanup","item-boundaries","world-unload","api-contract"]
+    "lifecycle": { inventory:["events"], scenarios:["enable-disable-reload","task-and-listener-cleanup"], dimensions:["reload-disable","resource-exhaustion"] },
+    "items": { inventory:["features","configuration"], scenarios:["item-boundaries"], dimensions:["boundaries","invalid-input","duplicate"] },
+    "world-management": { inventory:["events"], scenarios:["world-unload"], dimensions:["cross-world","disconnect"] },
+    "public-api": { inventory:["publicApis"], scenarios:["api-contract"], dimensions:["invalid-input","boundaries"] }
   },
   anticheat: {
-    requiredInventory:["permissions","features","events","integrations","configuration","publicApis"],
-    requiredDimensions:["rate-limit","resource-exhaustion","replay","concurrency","privacy-leak"],
-    scenarios:["legitimate-movement-corpus","adversarial-packet-corpus","latency-jitter","false-positive-budget","safe-alert-routing"]
+    "movement-analysis": { inventory:["features","events"], scenarios:["legitimate-movement-corpus","adversarial-packet-corpus","latency-jitter"], dimensions:["replay","concurrency","resource-exhaustion"] },
+    "alerts": { inventory:["messageSources","permissions"], scenarios:["safe-alert-routing"], dimensions:["privacy-leak","permission-denial"] },
+    "calibration": { inventory:["configuration"], scenarios:["false-positive-budget"], dimensions:["boundaries","invalid-input"] }
   },
-  generic: { requiredInventory:["commands","permissions","features","configuration"], requiredDimensions:[], scenarios:["startup-and-shutdown","permission-boundaries","configuration-recovery"] }
-});
+  generic: {
+    "lifecycle": { inventory:["events"], scenarios:["startup-and-shutdown"], dimensions:["reload-disable","resource-exhaustion"] },
+    "commands": { inventory:["commands","permissions"], scenarios:["permission-boundaries"], dimensions:["permission-denial","wrong-sender","invalid-input"] },
+    "configuration": { inventory:["configuration"], scenarios:["configuration-recovery"], dimensions:["missing-input","invalid-input","persistence-failure"] }
+  }
+};
+
+export const DOMAIN_PROFILES = Object.freeze(PROFILES);
 
 export function domainProfile(domain) {
-  const profile=DOMAIN_PROFILES[domain];
-  if(!profile) throw new Error("Unknown plugin domain: "+domain);
-  return {
-    domain,
-    commonDimensions:[...COMMON],
-    requiredDimensions:[...new Set([...COMMON,...profile.requiredDimensions])],
-    requiredInventory:[...profile.requiredInventory],
-    scenarioTemplates:[...profile.scenarios]
-  };
+  const capabilities=PROFILES[domain];
+  if(!capabilities) throw new Error("Unknown plugin domain: "+domain);
+  return {domain,commonDimensions:[...COMMON_DIMENSIONS],capabilities};
 }
 
+/**
+ * Capability-driven coverage avoids requiring a GUI, economy provider or other feature
+ * that a particular plugin does not actually ship. Every declared capability, however,
+ * activates its full set of inventory and scenario requirements.
+ */
 export function inspectDomainCoverage(manifest) {
   const profile=domainProfile(manifest.plugin?.domain||"");
   const errors=[];
   const inventory=manifest.inventory||{};
   const scenarios=manifest.scenarios||[];
-  const covered=new Set(scenarios.flatMap(s=>s.covers||[]));
-  for(const kind of profile.requiredInventory) {
-    if(!Array.isArray(inventory[kind])||inventory[kind].length===0)
-      errors.push("Domain "+profile.domain+" requires non-empty inventory."+kind);
-  }
-  for(const dimension of profile.requiredDimensions) {
-    if(!covered.has(dimension)) errors.push("Domain "+profile.domain+" lacks Poka-Yoke scenario coverage for "+dimension);
-  }
+  const capabilities=manifest.plugin?.capabilities||[];
+  if(!Array.isArray(capabilities)||capabilities.length===0)
+    errors.push("Plugin must declare at least one domain capability.");
+  const seen=new Set();
   const scenarioIds=new Set(scenarios.map(s=>s.id));
-  for(const expected of profile.scenarioTemplates) {
-    if(!scenarioIds.has(expected)) errors.push("Domain "+profile.domain+" is missing specialized scenario: "+expected);
+  const covered=new Set(scenarios.flatMap(s=>s.covers||[]));
+
+  for(const capability of capabilities) {
+    if(seen.has(capability)) {
+      errors.push("Duplicate plugin capability: "+capability);
+      continue;
+    }
+    seen.add(capability);
+    const requirement=profile.capabilities[capability];
+    if(!requirement) {
+      errors.push("Unknown capability for domain "+profile.domain+": "+capability);
+      continue;
+    }
+    for(const kind of requirement.inventory) {
+      if(!Array.isArray(inventory[kind])||inventory[kind].length===0)
+        errors.push("Capability "+capability+" requires non-empty inventory."+kind);
+    }
+    for(const scenario of requirement.scenarios) {
+      if(!scenarioIds.has(scenario))
+        errors.push("Capability "+capability+" is missing specialized scenario: "+scenario);
+    }
+    for(const dimension of requirement.dimensions) {
+      if(!covered.has(dimension))
+        errors.push("Capability "+capability+" lacks Poka-Yoke coverage for "+dimension);
+    }
   }
-  return {valid:errors.length===0,profile,errors};
+
+  for(const dimension of COMMON_DIMENSIONS) {
+    if(!covered.has(dimension))
+      errors.push("Common Poka-Yoke dimension has no linked scenario coverage: "+dimension);
+  }
+
+  return {
+    valid:errors.length===0,
+    profile:{domain:profile.domain,capabilities:[...seen],commonDimensions:[...COMMON_DIMENSIONS]},
+    errors
+  };
 }
