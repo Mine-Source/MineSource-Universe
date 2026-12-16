@@ -77,8 +77,9 @@ export function inspectDomainCoverage(manifest) {
   if(!Array.isArray(capabilities)||capabilities.length===0)
     errors.push("Plugin must declare at least one domain capability.");
   const seen=new Set();
-  const scenarioIds=new Set(scenarios.map(s=>s.id));
-  const covered=new Set(scenarios.flatMap(s=>s.covers||[]));
+  const scenarioIds=new Set(requiredScenarios.map(s=>s.id));
+  const requiredScenarios=scenarios.filter(s=>s.required!==false);
+  const covered=new Set(requiredScenarios.flatMap(s=>s.covers||[]));
 
   for(const capability of capabilities) {
     if(seen.has(capability)) {
