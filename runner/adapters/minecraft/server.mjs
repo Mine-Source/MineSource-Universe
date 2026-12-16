@@ -26,7 +26,7 @@ function waitFor(predicate, timeoutMs, description, pollMs=250) {
   return (async()=>{
     const end=Date.now()+timeoutMs;
     while(Date.now()<end) {
-      const value=predicate();
+      const value=await predicate();
       if(value) return value;
       await delay(pollMs);
     }
@@ -97,7 +97,8 @@ export class EphemeralMinecraftServer {
     const expected=String(this.options.serverJarSha256||"").toLowerCase();
     const actual=sha256(serverJar);
     if(expected && actual!==expected) throw new Error(platform+" server SHA-256 mismatch: expected "+expected+", got "+actual);
-    await waitFor(()=>this.connectRcon().catch(()=>null),30000,platform+" RCON");
+    await waitFor(async()=>{try { await this.connectRcon(); return true; } catch { return false; }},
+      30000,platform+" RCON");
     return {platform,directory:this.directory,port,rconPort,serverJarSha256:actual,pluginJarSha256:sha256(pluginJar)};
   }
 
