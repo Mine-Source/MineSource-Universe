@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePluginDescriptor, compareDescriptorToManifest } from "../core/discovery.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { parsePluginDescriptor, compareDescriptorToManifest, inspectPluginJar } from "../core/discovery.mjs";
 
 const descriptor=`
 name: SourceTest
@@ -64,4 +68,18 @@ test("inventory comparison detects manifest claims absent from the JAR descripto
   });
   assert.ok(result.findings.some(x=>x.id==="manifest-command-not-registered:home"));
   assert.ok(result.findings.some(x=>x.id==="manifest-permission-not-registered:sourcetest.home"));
+});
+
+test("JAR discovery extracts the real root plugin.yml and reconciles it",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"msqa-discovery-"));
+  try {
+    fs.writeFileSync(path.join(dir,"plugin.yml"),descriptor);
+    const jar=spawnSync("jar",["cf","fixture-plugin.jar","plugin.yml"],{cwd:dir,encoding:"utf8"});
+    if(jar.error||jar.status!==0) throw new Error("JDK jar command required for this integration test: "+String(jar.stderr||jar.error?.message));
+    const discovered=inspectPluginJar(path.join(dir,"fixture-plugin.jar"));
+    assert.equal(discovered.primary.name,"SourceTest");
+    assert.equal(discovered.primary.commands[0].id,"warp");
+  } finally {
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
 });
