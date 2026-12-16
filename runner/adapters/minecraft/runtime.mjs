@@ -134,6 +134,30 @@ export function parseBridgeInfo(response,expectedApiVersion) {
   return info;
 }
 
+export function evaluatePerformanceDelta(platform,baseline,current,budgets) {
+  const metricName=platform==="Paper"?"msptP95":"tickIntervalP95Ms";
+  const budgetName=platform==="Paper"?"maxMsptDeltaP95":"maxTickIntervalDeltaP95Ms";
+  const budget=Number(budgets?.[budgetName]);
+  const before=Number(baseline?.[metricName]);
+  const after=Number(current?.[metricName]);
+  if(!Number.isFinite(before)||!Number.isFinite(after)) {
+    return {passed:false,metricName,budget,deltaMs:null,
+      error:"Required "+metricName+" measurement is unavailable on "+platform+"."};
+  }
+  if(!Number.isFinite(budget)||budget<0) {
+    return {passed:false,metricName,budget,deltaMs:after-before,
+      error:"Performance budget "+budgetName+" is missing or invalid."};
+  }
+  const deltaMs=after-before;
+  return {
+    passed:deltaMs<=budget,
+    metricName,budget,deltaMs,
+    error:deltaMs>budget
+      ?metricName+" delta p95 grew by "+deltaMs.toFixed(3)+" ms above budget "+budget+" ms."
+      :null
+  };
+}
+
 async function readBridgeMetrics(server,pluginName) {
   const response=await server.command("msqa metrics "+pluginName);
   return parseBridgeMetrics(response,pluginName);
@@ -416,26 +440,14 @@ export async function runMinecraftMatrix(manifest, options={}) {
             result.status="failed";
             result.errors.push("Heap usage grew by "+heapDeltaMb.toFixed(2)+" MiB above maxHeapDeltaMb "+heapBudget+".");
           }
-          let tickMetricName;
-          let tickP95DeltaMs;
-          let tickBudget;
-          if(platform.name==="Paper") {
-            tickMetricName="msptP95";
-            tickBudget=Number(manifest.performance.budgets.maxMsptDeltaP95);
-          } else {
-            tickMetricName="tickIntervalP95Ms";
-            tickBudget=Number(manifest.performance.budgets.maxTickIntervalDeltaP95Ms);
-          }
-          if(!Number.isFinite(Number(baselineMetrics[tickMetricName]))||!Number.isFinite(Number(resourceMetrics[tickMetricName]))) {
+          const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,resourceMetrics,manifest.performance.budgets);
+          if(!performanceResult.passed) {
             result.status="failed";
-            result.errors.push("Required "+tickMetricName+" measurement unavailable on "+platform.name+"; performance cannot be certified.");
-          } else {
-            tickP95DeltaMs=Number(resourceMetrics[tickMetricName])-Number(baselineMetrics[tickMetricName]);
-            if(tickP95DeltaMs>tickBudget) {
-              result.status="failed";
-              result.errors.push(tickMetricName+" delta p95 grew by "+tickP95DeltaMs.toFixed(3)+" ms above budget "+tickBudget+" ms.");
-            }
+            result.errors.push(performanceResult.error);
           }
+          const tickMetricName=performanceResult.metricName;
+          const tickP95DeltaMs=performanceResult.deltaMs;
+          const tickBudget=performanceResult.budget;
           metrics.push({platform:platform.name,scenario:scenario.id,stage:"after-scenario",
             durationMs:Date.now()-scenarioStarted,taskDelta,heapDeltaMb,tickMetricName,tickP95DeltaMs,tickBudget,
             ...resourceMetrics,status:result.status});
