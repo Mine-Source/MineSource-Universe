@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
 import { EphemeralMinecraftServer, fileSha256 } from "./server.mjs";
 import { SyntheticMinecraftClient } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
@@ -28,10 +27,7 @@ function writeJunit(report,file) {
   fs.writeFileSync(file,'<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="MineSource Production Assurance" tests="'+report.checks.length+
     '" failures="'+report.checks.filter(c=>c.status!=="passed").length+'" skipped="'+report.checks.filter(c=>c.status==="skipped").length+'">'+cases+'</testsuite>\n');
 }
-function addEvidenceCheck(report,id,status,evidenceId,details) {
-  addCheck(report,{id,status,evidence:evidenceId||undefined,details:details||""});
-}
-function validateRuntimeManifest(manifest) {
+export function validateRuntimeManifest(manifest) {
   const errors=[];
   const requiredPlatforms=["Paper","Spigot"];
   for(const name of requiredPlatforms) {
@@ -42,8 +38,13 @@ function validateRuntimeManifest(manifest) {
       if(!/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||""))) errors.push(name+" requires a pinned serverJarSha256");
     }
   }
-  const roles=new Set((manifest.execution?.actors||[]).map(a=>a.role));
+  const profiles=manifest.execution?.actors||[];
+  const roles=new Set(profiles.map(a=>a.role));
   for(const role of ["console","admin","issuer","target","bystander"]) if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
+  const actorIds=new Set();
+  for(const profile of profiles) { if(!profile.id||actorIds.has(profile.id)) errors.push("Actor IDs must be present and unique: "+profile.id); actorIds.add(profile.id); }
+  if(!manifest.execution?.timeouts) errors.push("Runtime timeouts are required.");
+  for(const scenario of manifest.scenarios||[]) for(const assertion of scenario.assertions||[]) if(String(assertion).startsWith("message-policy:")) { const id=String(assertion).slice("message-policy:".length); if(!(manifest.messagePolicies||[]).some(p=>p.id===id)) errors.push(scenario.id+" references unknown message policy "+id); }
   return errors;
 }
 
@@ -70,41 +71,27 @@ export async function runMinecraftMatrix(manifest, options={}) {
     const platformStart=Date.now();
     try {
       const meta=await server.start();
-      const admin=manifest.execution.actors.find(a=>a.role==="admin"&&a.operator!==false);
+      const admin=manifest.execution.actors.find(a=>a.role==="admin"||a.operator===true);
       if(admin) await server.command("op "+idForActor(admin.id));
       for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
         const client=new SyntheticMinecraftClient({port:meta.port,username:idForActor(profile.id),role:profile.role,version:manifest.execution.clientVersion||false});
         await client.connect(manifest.execution.timeouts.startupSeconds*1000);
         actors.set(profile.id,client);
       }
-      const adapter=createMinecraftScenarioAdapter({server,actors});
+      const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
       addCheck(report,{id:"runtime."+platform.name+".startup",status:"passed",evidence:"pending"});
       for(const scenario of manifest.scenarios.filter(s=>!s.platforms||s.platforms.includes(platform.name))) {
+        const scenarioStarted=Date.now();
         const result=await executeScenario(scenario,adapter,{platform,actors,server,manifest,afterScenario:options.afterScenario},{
           stepTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           cleanupTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           failOnScenarioFailure:true
         });
         if(result.status!=="passed") scenarioFailure=true;
-        metrics.push({platform:platform.name,scenario:scenario.id,durationMs:Date.now()-platformStart,status:result.status});
+        metrics.push({platform:platform.name,scenario:scenario.id,durationMs:Date.now()-scenarioStarted,status:result.status});
         // Scenario evidence is linked after the server log has been copied.
         report.checks.push({id:"scenario."+platform.name+"."+scenario.id,status:result.status==="passed"?"passed":"failed",
           required:scenario.required!==false,evidence:"pending",details:result.errors.join("; ")});
-      }
-      for(const policy of manifest.messagePolicies||[]) {
-        const events=[];
-        for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
-          const client=actors.get(profile.id);
-          for(const item of client?.snapshot()||[]) {
-            events.push({...item,recipientRole:profile.role});
-            if(profile.role!=="console") events.push({...item,recipientRole:"online-player"});
-          }
-        }
-        for(const line of server.logText.split(/\r?\n/)) if(line) events.push({recipientRole:"console",text:line,channel:"console"});
-        const result=evaluateMessageDelivery(policy,events);
-        const id="message-policy."+platform.name+"."+policy.id;
-        report.checks.push({id,status:result.passed?"passed":"failed",required:true,evidence:"pending",details:result.failures.join("; ")});
-        if(!result.passed) scenarioFailure=true;
       }
     } catch(error) {
       scenarioFailure=true;
