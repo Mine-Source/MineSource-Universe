@@ -1,6 +1,8 @@
 package dev.minesource.qa;
 
 import java.util.Map;
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryUsage;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
@@ -47,13 +49,46 @@ public final class PermissionBridgePlugin extends JavaPlugin {
         }
 
         String operation = args[0].toLowerCase(java.util.Locale.ROOT);
-        Player player = operation.equals("createworld") ? null : Bukkit.getPlayerExact(args[1]);
-        if (player == null && !operation.equals("createworld")) {
+        boolean serverOperation = operation.equals("createworld") || operation.equals("metrics");
+        Player player = serverOperation ? null : Bukkit.getPlayerExact(args[1]);
+        if (player == null && !serverOperation) {
             sender.sendMessage("MSQA|ERROR|PLAYER_OFFLINE|" + args[1]);
             return true;
         }
 
         switch (operation) {
+            case "metrics" -> {
+                if (args.length != 2 || !args[1].matches("[A-Za-z0-9_-]{1,64}")) {
+                    sender.sendMessage("MSQA|ERROR|INVALID_PLUGIN_NAME");
+                    return true;
+                }
+                var target = Bukkit.getPluginManager().getPlugin(args[1]);
+                if (target == null) {
+                    sender.sendMessage("MSQA|ERROR|PLUGIN_NOT_FOUND|" + args[1]);
+                    return true;
+                }
+                Runtime runtime = Runtime.getRuntime();
+                MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+                int pluginTasks = (int) Bukkit.getScheduler().getPendingTasks().stream()
+                    .filter(task -> task.getOwner().equals(target)).count();
+                int entityCount = Bukkit.getWorlds().stream()
+                    .mapToInt(world -> world.getEntities().size()).sum();
+                int loadedChunks = Bukkit.getWorlds().stream()
+                    .mapToInt(world -> world.getLoadedChunks().length).sum();
+                int players = Bukkit.getOnlinePlayers().size();
+                int threads = ManagementFactory.getThreadMXBean().getThreadCount();
+                sender.sendMessage("MSQA|METRICS|" + target.getName() +
+                    "|heapUsedBytes|" + Math.max(0, heap.getUsed()) +
+                    "|heapCommittedBytes|" + Math.max(0, heap.getCommitted()) +
+                    "|heapMaxBytes|" + Math.max(0, heap.getMax()) +
+                    "|threadCount|" + threads +
+                    "|pluginPendingTasks|" + pluginTasks +
+                    "|totalPendingTasks|" + Bukkit.getScheduler().getPendingTasks().size() +
+                    "|entityCount|" + entityCount +
+                    "|loadedChunks|" + loadedChunks +
+                    "|onlinePlayers|" + players);
+                return true;
+            }
             case "createworld" -> {
                 if (args.length != 2 || !args[1].matches("[A-Za-z0-9_-]{1,32}")) {
                     sender.sendMessage("MSQA|ERROR|INVALID_WORLD_NAME");
