@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -76,4 +76,22 @@ test("Bukkit bridge metadata parser enforces the pinned Paper API version",()=>{
   assert.equal(info.name,"MineSourceQABridge");
   assert.equal(info.version,"1.0.0");
   assert.throws(()=>parseBridgeInfo("MSQA|INFO|MineSourceQABridge|1.0.0|1.20.4-R0.1-SNAPSHOT","1.21.11-R0.1-SNAPSHOT"),/compiled against Paper API/);
+});
+
+test("Paper performance gate compares actual MSPT p95",()=>{
+  const result=evaluatePerformanceDelta("Paper",{msptP95:18},{msptP95:20},{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5});
+  assert.equal(result.passed,true);
+  assert.equal(result.metricName,"msptP95");
+  assert.equal(result.deltaMs,2);
+});
+test("Spigot performance gate uses its own tick interval budget, not MSPT",()=>{
+  const result=evaluatePerformanceDelta("Spigot",{tickIntervalP95Ms:50},{tickIntervalP95Ms:56},{maxMsptDeltaP95:100,maxTickIntervalDeltaP95Ms:5});
+  assert.equal(result.passed,false);
+  assert.equal(result.metricName,"tickIntervalP95Ms");
+  assert.match(result.error,/tickIntervalP95Ms/);
+});
+test("missing performance data blocks the platform gate",()=>{
+  const result=evaluatePerformanceDelta("Spigot",{}, {},{maxTickIntervalDeltaP95Ms:5});
+  assert.equal(result.passed,false);
+  assert.match(result.error,/unavailable/);
 });
