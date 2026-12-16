@@ -18,10 +18,11 @@ export function evaluateMessageDelivery(policy, events) {
   for(const event of events||[]) {
     const role=String(event.recipientRole||"");
     if(!ROLES.has(role)) { failures.push("Observed event has unknown recipient role: "+role); continue; }
-    if(policy.channels?.length&&!policy.channels.includes(event.channel)) continue;
     const haystack=String(event.text||"").toLocaleLowerCase();
     if(!needle||!haystack.includes(needle)) continue;
     observed.add(role);
+    if(policy.channels?.length&&!policy.channels.includes(event.channel))
+      failures.push("Matching message was emitted through undeclared channel: "+String(event.channel||"unknown"));
     if(!recipients.has(role)) recipients.set(role,new Set());
     recipients.get(role).add(String(event.recipientId||event.actor||role));
     if(forbidden.has(role)) failures.push("Message leaked to forbidden recipient role: "+role);
