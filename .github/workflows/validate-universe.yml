@@ -24,6 +24,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Set up Java 21 for Bukkit bridge compilation
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
       - name: Validate catalog, schema and template
         run: node scripts/validate-universe.mjs
       - name: Compile JSON Schemas
@@ -33,6 +39,10 @@ jobs:
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v2-manifest.schema.json
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v3-manifest.schema.json
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv validate --spec=draft2020 -s schemas/runner-v3-manifest.schema.json -d templates/production-assurance-v3.json
+      - name: Install pinned runner dependencies
+        run: npm install --prefix runner --ignore-scripts --no-audit --no-fund
+      - name: Compile the QA Bukkit bridge
+        run: node runner/tools/build-permission-bridge.mjs 1.21.11-R0.1-SNAPSHOT
       - name: Run universal runner self-tests
         run: node --test runner/tests/*.test.mjs
       - name: Validate JSON syntax
