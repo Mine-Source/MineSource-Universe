@@ -46,3 +46,10 @@ Desde la raíz del repo:
 8. Performance se mide contra baseline por plugin/feature, no con un límite universal arbitrario.
 9. Versiones del runner, schema, servidor y cliente se fijan por versión/SHA.
 10. No existe certificación “cero errores”; se informa evidencia, alcance y riesgo residual.
+
+
+## Server provisioning
+
+`node runner/tools/provision-servers.mjs <minecraft-version> <output-dir> <BuildTools.jar> <BuildTools-sha256>`
+
+Paper is resolved from the official v3 downloads API using only stable builds and verifies the API-provided SHA-256. Set `PAPERMC_USER_AGENT` to an identifying value with a Mine-Source contact URL. Spigot is generated with a locally supplied BuildTools JAR whose SHA-256 is pinned; the generated server hash and version are recorded in `servers.lock.json`. BuildTools requires network access to retrieve/build Spigot sources; this is not a real user server and does not run against external Minecraft servers.
