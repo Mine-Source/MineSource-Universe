@@ -558,3 +558,12 @@ El orden cambia si se descubre un riesgo crítico en otro plugin. Cada plugin so
 ---
 
 **Decisión al corte:** mantener todos los PR de QA sin fusionar hasta que la infraestructura común sea correcta y versionada. Source-Core no debe etiquetarse como “listo para producción definitivo”. Source-Economy es el piloto más avanzado para integridad económica; Source-AnticheatVolt necesita criterios propios de precisión, no solo CI de build. El siguiente trabajo de implementación empieza por consolidar Universe/runner y luego un plugin a la vez.
+
+
+## 12. Addendum — validación del archivo y límites del catálogo
+
+- El catálogo main de Universe declara los ocho plugins con estado **onboarding**. Esto es coherente con la ausencia de una certificación compartida aprobada.
+- El catálogo lista Paper/Spigot/Purpur para Core, Admin, Economy, Chat, Warp, Games y Cosmetics, y Paper/Velocity para AnticheatVolt. Esta lista debe considerarse inventario declarado, no compatibilidad certificada.
+- La evidencia main examinada es distinta por producto: Economy posee la matriz Paper/Spigot/Purpur; Core tiene Paper/Purpur runtime y compilación Spigot; Admin tiene pruebas separadas de API/runtime Paper/Spigot pero necesita reconciliar Purpur; Chat, Warp, Games y Cosmetics deben resolver la afirmación de Spigot/Purpur frente a workflows/POM que actualmente se concentran en Paper; AnticheatVolt debe validar Paper y Velocity como componentes separados y en conjunto.
+- El ledger registra 146 PRs: 23 abiertos, 85 integrados y 38 cerrados sin merge. El detalle por PR está en el JSON adjunto.
+- La documentación de este PR se validó en Universe mediante [Validate Universe #49756022459](https://github.com/Mine-Source/MineSource-Universe/actions/runs/49756022459): catálogo/schema/plantilla, compilación de JSON Schemas y sintaxis JSON completaron correctamente.
