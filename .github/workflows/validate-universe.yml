@@ -22,6 +22,11 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate catalog, schema and template
         run: node scripts/validate-universe.mjs
-      - name: Compile JSON Schemas\n        run: |\n          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/production-assurance.schema.json\n          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/assurance-report.schema.json\n          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/runner-v2-manifest.schema.json\n      - name: Validate JSON syntax
+      - name: Compile JSON Schemas
+        run: |
+          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/production-assurance.schema.json
+          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/assurance-report.schema.json
+          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/runner-v2-manifest.schema.json
+      - name: Validate JSON syntax
         run: |
           node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','templates/production-assurance.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
