@@ -105,5 +105,15 @@
       "assuranceManifest": ".github/qa/production-assurance.json",
       "status": "onboarding"
     }
+  ],
+  "excludedRepositories": [
+    {
+      "repository": "Mine-Source/Mine-Source.github.io",
+      "reason": "Website; not a Minecraft plugin."
+    },
+    {
+      "repository": "Mine-Source/Source-Litebans-Test-Private",
+      "reason": "Private compatibility-test asset repository; not a distributable plugin."
+    }
   ]
 }
