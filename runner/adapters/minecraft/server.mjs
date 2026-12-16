@@ -32,7 +32,7 @@ function waitFor(predicate,timeoutMs,description,pollMs=250) {
 export class EphemeralMinecraftServer {
   constructor(options) {
     this.options=options; this.process=null; this.rcon=null; this.logFile=null;
-    this.logStream=null; this.logText=""; this.directory=null; this.stopping=false;
+    this.logStream=null; this.logText=""; this.directory=null; this.stopping=false; this.processError=null;
   }
 
   async start() {
@@ -64,7 +64,7 @@ export class EphemeralMinecraftServer {
     this.options.rconPassword=crypto.randomBytes(24).toString("hex");
     fs.writeFileSync(path.join(this.directory,"eula.txt"),"eula=true\n");
     fs.writeFileSync(path.join(this.directory,"server.properties"),[
-      "server-ip=127.0.0.1","server-port="+port,"online-mode=false","max-players=64",
+      "server-ip=127.0.0.1","server-port="+port,"online-mode=false","max-players="+Math.max(20,Number(this.options.maxPlayers||64)),
       "view-distance=4","simulation-distance=4","spawn-protection=0","difficulty=peaceful",
       "gamemode=creative","level-type=minecraft:flat","generate-structures=false",
       "enable-rcon=true","rcon.port="+rconPort,"rcon.ip=127.0.0.1",
@@ -83,10 +83,10 @@ export class EphemeralMinecraftServer {
     };
     this.process.stdout.on("data",append);
     this.process.stderr.on("data",append);
-    this.process.on("error",error=>append("\nQA_PROCESS_ERROR "+(error.stack||error)+"\n"));
+    this.process.on("error",error=>{ this.processError=error; append("\nQA_PROCESS_ERROR "+(error.stack||error)+"\n"); });
     await waitFor(()=>{
+      if(this.processError) throw new Error(platform+" process failed to start: "+this.processError.message);
       if(this.process.exitCode!==null) throw new Error(platform+" exited during startup.\n"+this.logText.slice(-12000));
-      const escaped=String(pluginName).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
       const names=[pluginName,...supportPluginNames].filter(Boolean).map(name=>"enabling "+String(name).toLowerCase());
       const lowerLog=this.logText.toLowerCase();
       return this.logText.includes("Done (")&&names.every(name=>lowerLog.includes(name));
