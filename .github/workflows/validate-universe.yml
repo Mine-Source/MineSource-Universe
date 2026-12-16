@@ -24,9 +24,9 @@ jobs:
         run: node scripts/validate-universe.mjs
       - name: Compile JSON Schemas
         run: |
-          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/production-assurance.schema.json
-          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/assurance-report.schema.json
-          npx --yes ajv-cli@5 compile --spec=draft2020 -s schemas/runner-v2-manifest.schema.json
+          npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/production-assurance.schema.json
+          npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/assurance-report.schema.json
+          npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v2-manifest.schema.json
       - name: Validate JSON syntax
         run: |
-          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','templates/production-assurance.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','schemas/assurance-report.schema.json','schemas/runner-v2-manifest.schema.json','templates/production-assurance.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
