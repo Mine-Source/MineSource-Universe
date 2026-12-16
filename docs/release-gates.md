@@ -36,3 +36,7 @@ Un plugin solo puede recibir el estado **Production Assurance Passed** cuando to
 ## Evidencia mínima
 
 Guardar reporte consolidado JSON, JUnit XML, logs, matriz de compatibilidad, hashes del JAR y dependencias, métricas de rendimiento y lista de pruebas no aplicables con justificación.
+
+## Gate obligatorio Paper + Spigot
+
+Ningún plugin Bukkit puede recibir **Production Assurance Passed** sin evidencia aprobada en **Paper y Spigot** para el mismo commit y el mismo hash del JAR. Se requiere build/API compatibility, arranque, enable, smoke funcional, permisos, comandos, eventos, GUIs aplicables, integraciones, reload y disable en ambas plataformas. Una matriz incompleta, un job omitido o una prueba Spigot fallida bloquea la publicación certificada. Purpur y Velocity son plataformas adicionales cuando se declaran; ninguna sustituye Paper o Spigot.
