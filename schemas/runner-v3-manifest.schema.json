@@ -125,6 +125,14 @@
           },
           "notes": {
             "type": "string"
+          },
+          "serverJarPath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "serverJarSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           }
         }
       },
@@ -243,7 +251,8 @@
                   "guest",
                   "target",
                   "bystander",
-                  "automation"
+                  "automation",
+                  "issuer"
                 ]
               },
               "permissions": {
@@ -312,6 +321,9 @@
               "const": true
             }
           }
+        },
+        "clientVersion": {
+          "type": "string"
         }
       }
     },
@@ -727,7 +739,19 @@
           "minItems": 1,
           "items": {
             "type": "string"
-          }
+          },
+          "maxItems": 200
+        },
+        "scopeActor": {
+          "type": "string"
+        },
+        "permission": {
+          "type": "string"
+        },
+        "minimumRecipients": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
         }
       }
     },
@@ -817,6 +841,42 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "command": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "waitMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60000
+              },
+              "slot": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "button": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "mode": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60000
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 600000
               }
             }
           }
@@ -839,6 +899,44 @@
         },
         "idempotencyKey": {
           "type": "string"
+        },
+        "platforms": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "Paper",
+              "Spigot",
+              "Purpur"
+            ]
+          }
+        },
+        "covers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "invalid-input",
+              "missing-input",
+              "boundaries",
+              "permission-denial",
+              "wrong-sender",
+              "duplicate",
+              "replay",
+              "concurrency",
+              "stale-state",
+              "disconnect",
+              "persistence-failure",
+              "rollback",
+              "rate-limit",
+              "resource-exhaustion",
+              "reload-disable",
+              "cross-world",
+              "integration-absent",
+              "integration-incompatible",
+              "privacy-leak"
+            ]
+          }
         }
       },
       "allOf": [
