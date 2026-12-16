@@ -169,6 +169,7 @@ export async function runSyntheticLoadProfile(profile,actors,options={}) {
   if(!/^\/[^\r\n]{1,255}$/.test(String(profile.command||""))) throw new Error(profile.id+" command must be an explicit slash command.");
   if(!Number.isFinite(durationSeconds)||durationSeconds<1||durationSeconds>3600) throw new Error(profile.id+" durationSeconds is outside the allowed range.");
   if(!Number.isFinite(actionsPerSecond)||actionsPerSecond<=0||actionsPerSecond>1000) throw new Error(profile.id+" actionsPerSecond is outside the allowed range.");
+  if(durationSeconds*actionsPerSecond>100000) throw new Error(profile.id+" exceeds the 100000 dispatch safety budget.");
   const clients=actorIds.map(id=>{
     const client=actors.get(id);
     if(!client||!client.connected) throw new Error(profile.id+" references unavailable synthetic actor "+id);
@@ -286,6 +287,8 @@ export function validateRuntimeManifest(manifest) {
     if(Number(profile.durationSeconds)<1||Number(profile.durationSeconds)>3600) errors.push(profile.id+" durationSeconds must be between 1 and 3600.");
     if(!Number.isFinite(Number(profile.actionsPerSecond))||Number(profile.actionsPerSecond)<=0||Number(profile.actionsPerSecond)>1000)
       errors.push(profile.id+" actionsPerSecond must be greater than 0 and at most 1000.");
+    if(Number(profile.durationSeconds)*Number(profile.actionsPerSecond)>100000)
+      errors.push(profile.id+" exceeds the 100000 dispatch safety budget.");
     for(const actorId of profile.actorIds||[]) if(!syntheticIds.has(actorId)) errors.push(profile.id+" references unknown/non-player load actor "+actorId);
   }
 
