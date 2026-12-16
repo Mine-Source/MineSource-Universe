@@ -25,10 +25,12 @@ export function parseJavaMajor(output) {
   const text=String(output??"");
   const match=text.match(/version\s+"([^"]+)"/i)||text.match(/openjdk\s+(\d+(?:\.\d+)?)/i);
   if(!match) throw new Error("Could not determine Java version from: "+text);
-  const parts=match[1].split(".");
-  const major=parts[0]==="1"?Number(parts[1]):Number(parts[0]);
+  const version=match[1];
+  const legacy=version.match(/^1\.([0-9]+)/);
+  const modern=version.match(/^([0-9]+)/);
+  const major=legacy?Number(legacy[1]):modern?Number(modern[1]):NaN;
   if(!Number.isInteger(major)||major<1) throw new Error("Invalid Java version: "+match[1]);
-  return {major,version:match[1]};
+  return {major,version};
 }
 
 function verifyJava(java,expectedMajor) {
