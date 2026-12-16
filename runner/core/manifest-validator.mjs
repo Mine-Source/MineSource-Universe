@@ -5,8 +5,14 @@ export function inspectManifest(manifest) {
   need(manifest.runnerContract===3,"runnerContract must be 3");
   need(manifest.schemaVersion===1,"schemaVersion must be 1");
   need(Boolean(manifest.plugin?.id&&manifest.plugin?.repository&&manifest.plugin?.domain),"plugin identity, repository and domain are required");
-  const domainResult=inspectDomainCoverage(manifest);
-  errors.push(...domainResult.errors);
+  if(manifest.plugin?.domain) {
+    try {
+      const domainResult=inspectDomainCoverage(manifest);
+      errors.push(...domainResult.errors);
+    } catch(error) {
+      errors.push("Plugin domain profile could not be loaded: "+String(error?.message||error));
+    }
+  }
   const platforms=manifest.platforms||[];
   const requiredPlatforms=new Set(platforms.filter(p=>p.required).map(p=>p.name));
   for(const name of ["Paper","Spigot"]) need(requiredPlatforms.has(name),"Required runtime platform missing: "+name);
