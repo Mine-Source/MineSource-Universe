@@ -1,12 +1,9 @@
 const ROLES = new Set(["console","issuer","target","bystander","same-world","other-world","permission-holder","online-player"]);
-function compile(pattern, id) {
-  try { return new RegExp(pattern, "i"); }
-  catch (error) { throw new Error("Message policy " + id + " has invalid contentPattern: " + error.message); }
-}
 
 /**
  * Checks observed delivery events against a declared routing/privacy contract.
- * The adapter supplies events; this module never sends messages.
+ * contentPattern is deliberately treated as a literal substring, not a regex:
+ * manifests and message content must never be able to trigger catastrophic backtracking.
  * Event: { recipientRole, channel, text, redacted? }.
  */
 export function evaluateMessageDelivery(policy, events) {
@@ -14,15 +11,17 @@ export function evaluateMessageDelivery(policy, events) {
   const allowed = new Set(policy.allowedRecipients || []);
   const required = new Set(policy.requiredRecipients || []);
   const forbidden = new Set(policy.forbiddenRecipients || []);
-  const matcher = compile(policy.contentPattern, policy.id);
+  const needle = String(policy.contentPattern || "").toLocaleLowerCase();
   const observed = new Set();
+  if (!needle || needle.length > 200) failures.push("Message selector must be a non-empty literal of at most 200 characters.");
   for (const role of [...allowed, ...required, ...forbidden]) {
     if (!ROLES.has(role)) failures.push("Unknown recipient role: " + role);
   }
   for (const event of events || []) {
     const role = String(event.recipientRole || "");
     if (!ROLES.has(role)) { failures.push("Observed event has unknown recipient role: " + role); continue; }
-    if (!matcher.test(String(event.text || ""))) continue;
+    const haystack = String(event.text || "").toLocaleLowerCase();
+    if (!needle || !haystack.includes(needle)) continue;
     observed.add(role);
     if (forbidden.has(role)) failures.push("Message leaked to forbidden recipient role: " + role);
     if (!allowed.has(role)) failures.push("Message reached undeclared recipient role: " + role);
