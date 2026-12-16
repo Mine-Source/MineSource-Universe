@@ -318,6 +318,8 @@ Informe QA: 928 checks aprobados y 4 fallidos:
 - README documenta arenas, lobby, comandos, juegos, recompensas, eventos y setup.
 - Eventos automáticos y cambios globales de tiempo/clima desactivados por defecto; arena debe verificarse antes de activarse.
 
+El informe de la ejecución QA de la rama (#49695052112) registró 309 comprobaciones aprobadas. La única aserción fallida fue el barrido GUI del menú admin: llegó al límite de 100 botones y dejó 8 estados pendientes. No se identificó un defecto funcional confirmado en ese informe; el bloqueo es de cobertura/fixture.
+
 ### Backlog obligatorio
 
 1. Añadir unit tests para arena bounds, spawn positions, game rules, rewards, score, stats, commands during game, world management y migration.
