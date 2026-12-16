@@ -5,12 +5,8 @@ import net from "node:net";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-import { Rcon } from "rcon-client";
 
-function sha256(file) {
-  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-}
-
+function sha256(file) { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); }
 async function freePort() {
   return await new Promise((resolve,reject)=>{
     const server=net.createServer();
@@ -21,8 +17,7 @@ async function freePort() {
     });
   });
 }
-
-function waitFor(predicate, timeoutMs, description, pollMs=250) {
+function waitFor(predicate,timeoutMs,description,pollMs=250) {
   return (async()=>{
     const end=Date.now()+timeoutMs;
     while(Date.now()<end) {
@@ -36,14 +31,8 @@ function waitFor(predicate, timeoutMs, description, pollMs=250) {
 
 export class EphemeralMinecraftServer {
   constructor(options) {
-    this.options=options;
-    this.process=null;
-    this.rcon=null;
-    this.logFile=null;
-    this.logStream=null;
-    this.logText="";
-    this.directory=null;
-    this.stopping=false;
+    this.options=options; this.process=null; this.rcon=null; this.logFile=null;
+    this.logStream=null; this.logText=""; this.directory=null; this.stopping=false;
   }
 
   async start() {
@@ -51,17 +40,19 @@ export class EphemeralMinecraftServer {
     if(!["Paper","Spigot","Purpur"].includes(platform)) throw new Error("Unsupported Bukkit server platform: "+platform);
     if(!fs.existsSync(serverJar)) throw new Error(platform+" server JAR missing: "+serverJar);
     if(!fs.existsSync(pluginJar)) throw new Error("Plugin JAR missing: "+pluginJar);
+    const expected=String(this.options.serverJarSha256||"").toLowerCase();
+    const actual=sha256(serverJar);
+    if(!/^[a-f0-9]{64}$/.test(expected)) throw new Error(platform+" server SHA-256 must be pinned.");
+    if(expected!==actual) throw new Error(platform+" server SHA-256 mismatch: expected "+expected+", got "+actual);
+
     this.directory=fs.mkdtempSync(path.join(os.tmpdir(),"minesource-"+platform.toLowerCase()+"-"));
     const pluginsDir=path.join(this.directory,"plugins");
     fs.mkdirSync(pluginsDir,{recursive:true});
     const serverName=platform.toLowerCase()+".jar";
-    const serverTarget=path.join(this.directory,serverName);
-    const pluginTarget=path.join(pluginsDir,path.basename(pluginJar));
-    fs.copyFileSync(serverJar,serverTarget);
-    fs.copyFileSync(pluginJar,pluginTarget);
-    const port=await freePort(), rconPort=await freePort();
-    this.options.port=port;
-    this.options.rconPort=rconPort;
+    fs.copyFileSync(serverJar,path.join(this.directory,serverName));
+    fs.copyFileSync(pluginJar,path.join(pluginsDir,path.basename(pluginJar)));
+    const port=await freePort(),rconPort=await freePort();
+    this.options.port=port; this.options.rconPort=rconPort;
     this.options.rconPassword=crypto.randomBytes(24).toString("hex");
     fs.writeFileSync(path.join(this.directory,"eula.txt"),"eula=true\n");
     fs.writeFileSync(path.join(this.directory,"server.properties"),[
@@ -69,8 +60,7 @@ export class EphemeralMinecraftServer {
       "view-distance=4","simulation-distance=4","spawn-protection=0","difficulty=peaceful",
       "gamemode=creative","level-type=minecraft:flat","generate-structures=false",
       "enable-rcon=true","rcon.port="+rconPort,"rcon.ip=127.0.0.1",
-      "rcon.password="+this.options.rconPassword,"broadcast-rcon-to-ops=false",
-      "sync-chunk-writes=true",""
+      "rcon.password="+this.options.rconPassword,"broadcast-rcon-to-ops=false","sync-chunk-writes=true",""
     ].join("\n"));
     this.logFile=path.join(this.directory,"server.log");
     this.logStream=fs.createWriteStream(this.logFile,{flags:"a"});
@@ -78,7 +68,7 @@ export class EphemeralMinecraftServer {
       "-XX:StartFlightRecording=filename="+path.join(this.directory,"server.jfr")+",settings=profile,dumponexit=true,maxsize=128m",
       "-jar",serverName,"--nogui"];
     this.process=spawn(java,args,{cwd:this.directory,stdio:["ignore","pipe","pipe"],windowsHide:true});
-    const append=(chunk)=>{
+    const append=chunk=>{
       const value=String(chunk);
       this.logText=(this.logText+value).slice(-8*1024*1024);
       this.logStream.write(value);
@@ -88,15 +78,11 @@ export class EphemeralMinecraftServer {
     this.process.on("error",error=>append("\nQA_PROCESS_ERROR "+(error.stack||error)+"\n"));
     await waitFor(()=>{
       if(this.process.exitCode!==null) throw new Error(platform+" exited during startup.\n"+this.logText.slice(-12000));
-      return this.logText.includes("Done (") &&
-        new RegExp("Enabling "+pluginName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(this.logText);
+      const escaped=String(pluginName).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+      return this.logText.includes("Done (")&&new RegExp("Enabling "+escaped+"\\b","i").test(this.logText);
     },startupTimeoutSeconds*1000,platform+" server and "+pluginName+" enable");
-    if(/Error occurred while enabling|Could not load.*plugin|NoClassDefFoundError|Exception in server tick loop|OutOfMemoryError/i.test(this.logText)) {
+    if(/Error occurred while enabling|Could not load.*plugin|NoClassDefFoundError|Exception in server tick loop|OutOfMemoryError/i.test(this.logText))
       throw new Error(platform+" startup log contains fatal errors.\n"+this.logText.slice(-12000));
-    }
-    const expected=String(this.options.serverJarSha256||"").toLowerCase();
-    const actual=sha256(serverJar);
-    if(expected && actual!==expected) throw new Error(platform+" server SHA-256 mismatch: expected "+expected+", got "+actual);
     await waitFor(async()=>{try { await this.connectRcon(); return true; } catch { return false; }},
       30000,platform+" RCON");
     return {platform,directory:this.directory,port,rconPort,serverJarSha256:actual,pluginJarSha256:sha256(pluginJar)};
@@ -104,28 +90,29 @@ export class EphemeralMinecraftServer {
 
   async connectRcon() {
     if(this.rcon) return this.rcon;
+    const {Rcon}=await import("rcon-client");
     this.rcon=await Rcon.connect({host:"127.0.0.1",port:this.options.rconPort,password:this.options.rconPassword});
     return this.rcon;
   }
-
   async command(command) {
     if(!this.rcon) await this.connectRcon();
     return await this.rcon.send(String(command));
   }
-
   async stop(timeoutMs=20000) {
     if(this.stopping) return;
     this.stopping=true;
     try { if(this.rcon) await this.rcon.send("stop"); } catch {}
     const proc=this.process;
-    if(proc && proc.exitCode===null) {
+    const waitExit=async ms=>{
+      if(!proc||proc.exitCode!==null) return;
+      const controller=new AbortController();
       try {
-        await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(timeoutMs)]);
-      } catch {}
-      if(proc.exitCode===null) {
-        proc.kill("SIGTERM");
-        await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(5000)]);
-      }
+        await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(ms,undefined,{signal:controller.signal})]);
+      } catch {} finally { controller.abort(); }
+    };
+    if(proc&&proc.exitCode===null) {
+      await waitExit(timeoutMs);
+      if(proc.exitCode===null) { proc.kill("SIGTERM"); await waitExit(5000); }
       if(proc.exitCode===null) proc.kill("SIGKILL");
     }
     try { if(this.rcon) await this.rcon.end(); } catch {}
@@ -133,12 +120,10 @@ export class EphemeralMinecraftServer {
     if(this.logStream) await new Promise(resolve=>this.logStream.end(resolve));
     return {exitCode:proc?.exitCode??null,signal:proc?.signalCode??null,logFile:this.logFile,log:this.logText};
   }
-
   async cleanup() {
     await this.stop();
     if(this.directory) fs.rmSync(this.directory,{recursive:true,force:true});
     this.directory=null;
   }
 }
-
-export { sha256 as fileSha256 };
+export {sha256 as fileSha256};
