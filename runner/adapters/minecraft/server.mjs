@@ -86,7 +86,7 @@ export class EphemeralMinecraftServer {
     this.process.on("error",error=>{ this.processError=error; append("\nQA_PROCESS_ERROR "+(error.stack||error)+"\n"); });
     await waitFor(()=>{
       if(this.processError) throw new Error(platform+" process failed to start: "+this.processError.message);
-      if(this.process.exitCode!==null) throw new Error(platform+" exited during startup.\n"+this.logText.slice(-12000));
+      if(this.process.exitCode!==null||this.process.signalCode!==null) throw new Error(platform+" exited during startup.\n"+this.logText.slice(-12000));
       const names=[pluginName,...supportPluginNames].filter(Boolean).map(name=>"enabling "+String(name).toLowerCase());
       const lowerLog=this.logText.toLowerCase();
       return this.logText.includes("Done (")&&names.every(name=>lowerLog.includes(name));
@@ -114,16 +114,16 @@ export class EphemeralMinecraftServer {
     try { if(this.rcon) await this.rcon.send("stop"); } catch {}
     const proc=this.process;
     const waitExit=async ms=>{
-      if(!proc||proc.exitCode!==null) return;
+      if(!proc||proc.exitCode!==null||proc.signalCode!==null) return;
       const controller=new AbortController();
       try {
         await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(ms,undefined,{signal:controller.signal})]);
       } catch {} finally { controller.abort(); }
     };
-    if(proc&&proc.exitCode===null) {
+    if(proc&&proc.exitCode===null&&proc.signalCode===null) {
       await waitExit(timeoutMs);
-      if(proc.exitCode===null) { proc.kill("SIGTERM"); await waitExit(5000); }
-      if(proc.exitCode===null) proc.kill("SIGKILL");
+      if(proc.exitCode===null&&proc.signalCode===null) { proc.kill("SIGTERM"); await waitExit(5000); }
+      if(proc.exitCode===null&&proc.signalCode===null) proc.kill("SIGKILL");
     }
     try { if(this.rcon) await this.rcon.end(); } catch {}
     this.rcon=null;
