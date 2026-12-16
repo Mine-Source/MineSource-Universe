@@ -43,8 +43,8 @@ function redactText(value,manifest) {
     const literal=String(policy.contentPattern||"");
     if(literal) text=text.split(literal).join("[REDACTED:"+String(policy.id)+"]");
   }
-  text=text.replace(/((?:password|token|secret|api[-_]?key|authorization)\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|[^\\s,;]+)/gi,"$1[REDACTED]");
-  text=text.replace(/(Bearer\\s+)[A-Za-z0-9._~+\\/-]+=*/gi,"$1[REDACTED]");
+  text=text.replace(/((?:password|token|secret|api[-_]?key|authorization)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,"$1[REDACTED]");
+  text=text.replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi,"$1[REDACTED]");
   return text;
 }
 
@@ -252,8 +252,10 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
       const suffix=platform.name.toLowerCase();
       const logOutput=path.join(outputDir,suffix+"-server.log");
-      if(server.logFile&&fs.existsSync(server.logFile)) fs.copyFileSync(server.logFile,logOutput);
-      else fs.writeFileSync(logOutput,server.logText||"No server log was created.\n");
+      const rawServerLog=server.logFile&&fs.existsSync(server.logFile)
+        ?fs.readFileSync(server.logFile,"utf8")
+        :(server.logText||"No server log was created.\n");
+      fs.writeFileSync(logOutput,redactText(rawServerLog,manifest));
 
       if(server.directory) {
         const jfr=path.join(server.directory,"server.jfr");
@@ -265,7 +267,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
       }
 
       const clientOutput=path.join(outputDir,suffix+"-client-events.json");
-      const clientEvents=Object.fromEntries([...actors].map(([id,client])=>[id,client.snapshot()]));
+      const clientEvents=sanitizeClientEvents(actors);
       fs.writeFileSync(clientOutput,JSON.stringify(clientEvents,null,2)+"\n");
       recordFileEvidence(report,"client-logs-"+suffix,"clientLogs",clientOutput);
 
@@ -305,6 +307,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
   finalizeReport(report,requiredEvidence);
   const reportFile=path.join(outputDir,"production-assurance-report.json");
+  for(const check of report.checks) check.details=redactText(check.details,manifest);
   fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+"\n");
   if(report.status!=="PASSED"||scenarioFailure)
     throw Object.assign(new Error("Minecraft matrix did not pass; see "+reportFile),{report});
