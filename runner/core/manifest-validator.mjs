@@ -92,6 +92,7 @@ export function inspectManifest(manifest) {
     for(const scenarioId of policy.tests) {
       const target=scenarios.find(s=>s.id===scenarioId);
       need(Boolean(target),policy.id+" references unknown scenario "+scenarioId);
+      need(target?.required!==false,policy.id+" message-routing scenario "+scenarioId+" must be required.");
       need(Boolean(target?.assertions?.includes("message-policy:"+policy.id)),
         policy.id+" requires scenario "+scenarioId+" to assert message-policy:"+policy.id);
     }
@@ -100,12 +101,16 @@ export function inspectManifest(manifest) {
   for(const id of sourceIds) need(policies.some(p=>p.trigger===id),"message source has no delivery policy: "+id);
   for(const policy of policies) need(sourceIds.has(policy.trigger),"message policy references unknown source: "+policy.trigger);
   for(const kind of kinds) for(const item of inventory[kind]||[])
-    for(const id of item.tests||[]) need(scenarioIds.has(id),kind+"/"+item.id+" references unknown test scenario: "+id);
+    for(const id of item.tests||[]) {
+      const target=scenarios.find(s=>s.id===id);
+      need(Boolean(target),kind+"/"+item.id+" references unknown test scenario: "+id);
+      need(target?.required!==false,kind+"/"+item.id+" must link required scenario "+id);
+    }
 
   const controls=new Set(manifest.pokaYoke?.requiredDimensions||[]);
   const mandatory=["invalid-input","missing-input","boundaries","permission-denial","duplicate","replay","concurrency","stale-state","disconnect","persistence-failure","rollback","privacy-leak"];
   for(const c of mandatory) need(controls.has(c),"Poka-Yoke dimension missing: "+c);
-  const covered=new Set(scenarios.flatMap(s=>s.covers||[]));
+  const covered=new Set(scenarios.filter(s=>s.required!==false).flatMap(s=>s.covers||[]));
   for(const c of controls) need(covered.has(c),"Poka-Yoke dimension has no linked scenario coverage: "+c);
   need(manifest.pokaYoke?.negativeCasePolicy==="fail-closed","Poka-Yoke policy must fail closed");
 
