@@ -75,8 +75,16 @@ export function compareDescriptorToManifest(descriptor,manifest) {
   const findings=[];
   const manifestCommands=new Map((manifest.inventory?.commands||[]).map(item=>[normalize(item.id),item]));
   const manifestPermissions=new Map((manifest.inventory?.permissions||[]).map(item=>[normalize(item.id),item]));
-  const manifestIntegrations=new Map((manifest.inventory?.integrations||[]).map(item=>[normalize(item.id),item]));
+  const manifestIntegrations=new Map();
+  for(const item of manifest.inventory?.integrations||[]) {
+    manifestIntegrations.set(normalize(item.id),item);
+    for(const alias of asArray(item.aliases)) manifestIntegrations.set(normalize(alias),item);
+  }
   const actualCommands=new Map();
+  if(normalize(descriptor.name)!==normalize(manifest.plugin?.name)) findings.push({
+    id:"plugin-name-mismatch",severity:"high",
+    message:"JAR descriptor name "+descriptor.name+" does not match manifest plugin.name "+String(manifest.plugin?.name||"(missing)")+"."
+  });
   for(const command of descriptor.commands) {
     actualCommands.set(normalize(command.id),command);
     for(const alias of command.aliases) actualCommands.set(normalize(alias),command);
