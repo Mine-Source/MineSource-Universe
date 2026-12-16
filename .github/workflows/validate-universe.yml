@@ -2,7 +2,7 @@ name: Validate Universe
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/universal-production-assurance-runner-v1']
   pull_request:
     branches: [main]
   workflow_dispatch:
