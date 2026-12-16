@@ -368,13 +368,18 @@ export async function runMinecraftMatrix(manifest, options={}) {
   if(bridgeHash.toLowerCase()!==manifest.execution.permissionBridgeSha256.toLowerCase())
     throw new Error("QA permission bridge SHA-256 mismatch.");
   const supportPlugins=(manifest.execution.supportPlugins||[]).map(provider=>{
-    const jarPath=path.resolve(provider.jarPath);
-    if(!fs.existsSync(jarPath)) throw new Error("Required support plugin JAR missing: "+provider.name+" at "+jarPath);
+    const jarPath=path.resolve(provider.jarPath||"");
+    const required=provider.required!==false;
+    if(!fs.existsSync(jarPath)) {
+      if(required) throw new Error("Required support plugin JAR missing: "+provider.name+" at "+jarPath);
+      return {name:provider.name,path:null,sha256:null,required:false,available:false};
+    }
     const actual=fileSha256(jarPath);
-    if(actual.toLowerCase()!==provider.sha256.toLowerCase())
+    if(actual.toLowerCase()!==String(provider.sha256||"").toLowerCase())
       throw new Error("Support plugin SHA-256 mismatch for "+provider.name);
-    return {name:provider.name,path:jarPath,sha256:actual};
+    return {name:provider.name,path:jarPath,sha256:actual,required,available:true};
   });
+  const activeSupportPlugins=supportPlugins.filter(provider=>provider.available);
   const outputDir=path.resolve(options.outputDir||"production-assurance");
   fs.mkdirSync(outputDir,{recursive:true});
   const report=createReport(
@@ -382,9 +387,20 @@ export async function runMinecraftMatrix(manifest, options={}) {
       commit:options.commit||process.env.GITHUB_SHA||"local"},
     {contract:3,version:options.runnerVersion||"0.1.0"}
   );
-  const requiredEvidence=["serverLogs","junit","metrics","artifact","discovery"];
+  const requiredEvidence=["serverLogs","junit","metrics","artifact","discovery","integrations"];
   if(manifest.evidence?.clientLogs===true) requiredEvidence.push("clientLogs");
   if(manifest.evidence?.jfr===true) requiredEvidence.push("jfr");
+  const integrationFile=path.join(outputDir,"support-plugin-resolution.json");
+  fs.writeFileSync(integrationFile,JSON.stringify(supportPlugins,null,2)+"\n");
+  recordFileEvidence(report,"support-plugin-resolution","integrations",integrationFile);
+  addCheck(report,{
+    id:"integration.support-plugin-resolution",
+    status:"passed",required:true,evidence:"support-plugin-resolution",
+    details:supportPlugins.map(provider=>provider.available
+      ?provider.name+" installed and SHA-256 verified"
+      :provider.name+" optional provider absent (declared optional)").join("; ")||"No external support plugins declared."
+  });
+
   const discoveryFile=path.join(outputDir,"plugin-discovery.json");
   fs.writeFileSync(discoveryFile,JSON.stringify({
     artifactSha256:pluginHash,
@@ -413,8 +429,8 @@ export async function runMinecraftMatrix(manifest, options={}) {
       pluginJar,
       pluginName:manifest.plugin.name,
       startupTimeoutSeconds:manifest.execution.timeouts.startupSeconds,
-      supportPluginJars:[bridgeJar,...supportPlugins.map(p=>p.path)],
-      supportPluginNames:["MineSourceQABridge",...supportPlugins.map(p=>p.name)],
+      supportPluginJars:[bridgeJar,...activeSupportPlugins.map(p=>p.path)],
+      supportPluginNames:["MineSourceQABridge",...activeSupportPlugins.map(p=>p.name)],
       maxPlayers:Math.max(20,manifest.execution.actors.length+5),
       java:platform.javaExecutable||"java"
     });
@@ -671,7 +687,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
   recordFileEvidence(report,"metrics-json","metrics",metricsFile);
   recordFileEvidence(report,"plugin-jar","artifact",pluginJar);
   recordFileEvidence(report,"qa-bridge-jar","artifact",bridgeJar);
-  for(const provider of supportPlugins)
+  for(const provider of activeSupportPlugins)
     recordFileEvidence(report,"support-"+provider.name.toLowerCase().replace(/[^a-z0-9-]/g,"-"),"artifact",provider.path);
 
   for(const check of report.checks) check.details=redactText(check.details,manifest);
