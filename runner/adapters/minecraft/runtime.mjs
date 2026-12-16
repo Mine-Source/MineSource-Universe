@@ -211,6 +211,11 @@ export function validateRuntimeManifest(manifest) {
   }
 
   if(typeof execution.clientVersion!=="string"||!execution.clientVersion.trim()) errors.push("A pinned synthetic clientVersion is required.");
+  const performanceBudgets=manifest.performance?.budgets||{};
+  for(const key of ["maxMsptDeltaP95","maxTickIntervalDeltaP95Ms","maxHeapDeltaMb","maxTaskLeakCount"]) {
+    const value=Number(performanceBudgets[key]);
+    if(!Number.isFinite(value)||value<0) errors.push("Performance budget "+key+" must be present and non-negative.");
+  }
 
   const worldProfiles=profiles.filter(profile=>profile.role!=="console");
   for(const profile of worldProfiles) {
