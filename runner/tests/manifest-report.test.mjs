@@ -8,9 +8,12 @@ test("manifest inspection blocks missing Spigot target",()=>{
     platforms:[{name:"Paper",required:true}]});
   assert.equal(result.valid,false); assert.ok(result.errors.some(e=>e.includes("Spigot")));
 });
+test("empty report cannot be marked as passed",()=>{
+  assert.equal(finalizeReport(createReport({commit:"abc"},{version:"test"})).status,"BLOCKED");
+});
 test("report cannot pass when a required test is skipped",()=>{
   const report=createReport({commit:"abc"},{version:"test"});
-  report.evidence.push({id:"paper-log",name:"serverLogs",sha256:"a1"});
+  report.evidence.push({id:"paper-log",name:"serverLogs",sha256:"a".repeat(64)});
   addCheck(report,{id:"runtime.paper",status:"passed",evidence:"paper-log"});
   addCheck(report,{id:"runtime.spigot",status:"skipped"});
   assert.equal(finalizeReport(report,["serverLogs"]).status,"BLOCKED");
@@ -32,8 +35,8 @@ test("duplicate check ids are rejected",()=>{
 });
 test("runner passes only with hashed evidence and every required check green",()=>{
   const report=createReport({commit:"abc"},{version:"test"});
-  report.evidence.push({id:"paper-log",name:"serverLogs",sha256:"a1"});
-  report.evidence.push({id:"spigot-log",name:"serverLogs",sha256:"b2"});
+  report.evidence.push({id:"paper-log",name:"serverLogs",sha256:"a".repeat(64)});
+  report.evidence.push({id:"spigot-log",name:"serverLogs",sha256:"b".repeat(64)});
   addCheck(report,{id:"paper",status:"passed",evidence:"paper-log"});
   addCheck(report,{id:"spigot",status:"passed",evidence:"spigot-log"});
   assert.equal(finalizeReport(report,["serverLogs"]).status,"PASSED");
