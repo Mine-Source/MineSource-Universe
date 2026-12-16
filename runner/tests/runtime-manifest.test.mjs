@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor, redactText } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -57,4 +57,16 @@ test("artifact redaction matches message selectors case-insensitively and escape
   assert.doesNotMatch(output,/secret\.\*token/i);
   assert.match(output,/Password=\[REDACTED\]/);
   assert.match(output,/Bearer \[REDACTED\]/);
+});
+
+test("Bukkit bridge metrics parser reads typed resource counters",()=>{
+  const response="MSQA|METRICS|SourceWarp|heapUsedBytes|10485760|heapCommittedBytes|20971520|heapMaxBytes|104857600|threadCount|42|pluginPendingTasks|3|totalPendingTasks|8|entityCount|12|loadedChunks|6|onlinePlayers|4";
+  const metrics=parseBridgeMetrics(response,"sourcewarp");
+  assert.equal(metrics.heapUsedBytes,10485760);
+  assert.equal(metrics.pluginPendingTasks,3);
+  assert.equal(metrics.onlinePlayers,4);
+});
+test("Bukkit bridge metrics parser rejects missing or non-numeric fields",()=>{
+  assert.throws(()=>parseBridgeMetrics("no metrics","SourceWarp"),/unavailable/);
+  assert.throws(()=>parseBridgeMetrics("MSQA|METRICS|SourceWarp|heapUsedBytes|NaN","SourceWarp"),/Invalid numeric metric/);
 });
