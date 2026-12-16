@@ -5,13 +5,17 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.util.UUID;
 import java.util.ArrayDeque;
+import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.Locale;
 import org.bukkit.scheduler.BukkitTask;
 import java.util.Properties;
 import java.io.InputStream;
-import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -26,15 +30,55 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Temporary test-only bridge. It is installed only in the ephemeral QA server.
  * It exposes no network listener and accepts commands only from the server console.
  */
-public final class PermissionBridgePlugin extends JavaPlugin {
+public final class PermissionBridgePlugin extends JavaPlugin implements Listener {
     private final Map<UUID, PermissionAttachment> attachments = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Boolean>> permissionProfiles = new ConcurrentHashMap<>();
     private final Deque<Long> tickIntervalsNanos = new ArrayDeque<>();
     private volatile long lastTickNanos;
     private BukkitTask tickMonitor;
 
     @Override
     public void onEnable() {
+        Bukkit.getPluginManager().registerEvents(this, this);
         tickMonitor = Bukkit.getScheduler().runTaskTimer(this, this::recordTickInterval, 1L, 1L);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        PermissionAttachment attachment = attachments.remove(id);
+        if (attachment != null) {
+            try {
+                event.getPlayer().removeAttachment(attachment);
+            } catch (IllegalArgumentException ignored) {
+                // Bukkit may already have cleared the attachment during disconnect.
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        Map<String, Boolean> permissions = permissionProfiles.get(id);
+        if (permissions == null || permissions.isEmpty()) return;
+        PermissionAttachment attachment = event.getPlayer().addAttachment(this);
+        for (Map.Entry<String, Boolean> entry : permissions.entrySet()) {
+            attachment.setPermission(entry.getKey(), entry.getValue());
+        }
+        attachments.put(id, attachment);
+    }
+
+    private PermissionAttachment attachmentFor(Player player) {
+        return attachments.computeIfAbsent(player.getUniqueId(), ignored -> {
+            PermissionAttachment attachment = player.addAttachment(this);
+            Map<String, Boolean> permissions = permissionProfiles.get(player.getUniqueId());
+            if (permissions != null) {
+                for (Map.Entry<String, Boolean> entry : permissions.entrySet()) {
+                    attachment.setPermission(entry.getKey(), entry.getValue());
+                }
+            }
+            return attachment;
+        });
     }
 
     private synchronized void recordTickInterval() {
@@ -86,6 +130,7 @@ public final class PermissionBridgePlugin extends JavaPlugin {
             }
         }
         attachments.clear();
+        permissionProfiles.clear();
     }
 
     @Override
@@ -203,9 +248,10 @@ public final class PermissionBridgePlugin extends JavaPlugin {
                     sender.sendMessage("MSQA|ERROR|INVALID_PERMISSION_ARGUMENTS");
                     return true;
                 }
-                PermissionAttachment attachment = attachments.computeIfAbsent(
-                    player.getUniqueId(), ignored -> player.addAttachment(this));
                 boolean granted = Boolean.parseBoolean(args[3]);
+                permissionProfiles.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>())
+                    .put(args[2], granted);
+                PermissionAttachment attachment = attachmentFor(player);
                 attachment.setPermission(args[2], granted);
                 sender.sendMessage("MSQA|PERM|" + player.getName() + "|" + args[2] + "|" +
                     player.hasPermission(args[2]));
