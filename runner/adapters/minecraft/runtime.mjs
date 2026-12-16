@@ -206,9 +206,10 @@ export async function runMinecraftMatrix(manifest, options={}) {
     const actors=new Map();
     const platformStart=Date.now();
     let runtimeStarted=false;
+    let javaInfo=null;
 
     try {
-      const javaInfo=verifyJava(platform.javaExecutable||"java",platform.javaVersion);
+      javaInfo=verifyJava(platform.javaExecutable||"java",platform.javaVersion);
       const meta=await server.start();
       runtimeStarted=true;
 
