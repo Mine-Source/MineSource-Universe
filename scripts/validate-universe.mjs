@@ -1,0 +1,34 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+const errors = [];
+const catalog = readJson("catalog/plugins.json");
+
+if (catalog.schemaVersion !== 1) errors.push("catalog.schemaVersion must be 1");
+if (!Array.isArray(catalog.plugins) || catalog.plugins.length === 0) errors.push("catalog.plugins must be a non-empty array");
+
+const ids = new Set();
+const repos = new Set();
+for (const plugin of catalog.plugins || []) {
+  if (!plugin.id || ids.has(plugin.id)) errors.push(`Missing or duplicate plugin id: ${plugin.id}`);
+  if (plugin.id) ids.add(plugin.id);
+  if (!plugin.repository || repos.has(plugin.repository)) errors.push(`Missing or duplicate repository: ${plugin.repository}`);
+  if (plugin.repository) repos.add(plugin.repository);
+  if (!plugin.assuranceManifest) errors.push(`${plugin.id}: assuranceManifest is required`);
+  if (!Array.isArray(plugin.platforms) || plugin.platforms.length === 0) errors.push(`${plugin.id}: platforms must be declared`);
+}
+
+const schema = readJson("schemas/production-assurance.schema.json");
+if (schema.$schema !== "https://json-schema.org/draft/2020-12/schema") errors.push("Unexpected JSON Schema dialect");
+if (!schema.$defs?.inventoryItemArray) errors.push("Schema must define inventoryItemArray");
+const template = readJson("templates/production-assurance.json");
+if (template.schemaVersion !== 1 || !template.inventory || !template.runtime || !Array.isArray(template.scenarios)) errors.push("Template does not satisfy the manifest contract");
+
+if (errors.length) {
+  console.error("MineSource Universe validation failed:");
+  for (const error of errors) console.error(" - " + error);
+  process.exit(1);
+}
+console.log(`MineSource Universe validation passed: ${catalog.plugins.length} catalogued plugins.`);
