@@ -66,6 +66,12 @@ export class SyntheticMinecraftClient {
     await delay(300);
     return {events:this.events.filter(e=>e.sequence>before),window:this.getWindow()};
   }
+  async closeWindow() {
+    if(!this.connected||!this.bot?.currentWindow) return false;
+    this.bot.closeWindow(this.bot.currentWindow);
+    await delay(150);
+    return this.bot.currentWindow===null;
+  }
   async disconnect(reason="QA scenario disconnect") {
     if(!this.bot) return;
     try{this.bot.quit(reason);}catch{}
