@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor, redactText } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -49,4 +49,12 @@ test("Java version parser handles legacy and modern version formats",()=>{
 });
 test("Java version parser rejects unknown output",()=>{
   assert.throws(()=>parseJavaMajor("Java runtime unavailable"),/Could not determine/);
+});
+test("artifact redaction matches message selectors case-insensitively and escapes regex syntax",()=>{
+  const manifest={messagePolicies:[{id:"private-pm",contentPattern:"Secret.*Token"}]};
+  const output=redactText("secret.*token leaked; Password=hunter2; Bearer abc.def",manifest);
+  assert.match(output,/\[REDACTED:private-pm\]/);
+  assert.doesNotMatch(output,/secret\.\*token/i);
+  assert.match(output,/Password=\[REDACTED\]/);
+  assert.match(output,/Bearer \[REDACTED\]/);
 });
