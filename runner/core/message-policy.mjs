@@ -31,8 +31,18 @@ export function evaluateMessageDelivery(policy, events) {
   }
   for(const role of required) {
     if(!observed.has(role)) failures.push("Expected message not observed by required recipient role: "+role);
-    if(role==="online-player"&&Number(policy.minimumRecipients||0)>0&&(recipients.get(role)?.size||0)<policy.minimumRecipients)
-      failures.push("Public message reached "+(recipients.get(role)?.size||0)+" online players; minimum required is "+policy.minimumRecipients+".");
+  }
+  const minimums=[
+    ["online-player","minimumRecipients"],
+    ["same-world","minimumSameWorldRecipients"],
+    ["other-world","minimumOtherWorldRecipients"],
+    ["permission-holder","minimumPermissionHolders"],
+    ["bystander","minimumBystanders"]
+  ];
+  for(const [role,key] of minimums) {
+    const minimum=Number(policy[key]||0);
+    if(minimum>0&&(recipients.get(role)?.size||0)<minimum)
+      failures.push(policy.visibility+" reached "+(recipients.get(role)?.size||0)+" "+role+" actor(s); minimum required is "+minimum+".");
   }
   if(policy.visibility==="console-only"&&[...observed].some(role=>role!=="console")) failures.push("console-only message reached a player.");
   if(["private-player","private-target","actionbar-private","title-private","bossbar-private"].includes(policy.visibility)&&
