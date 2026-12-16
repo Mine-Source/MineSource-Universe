@@ -21,8 +21,10 @@ for (const plugin of catalog.plugins || []) {
 }
 
 const schema = readJson("schemas/production-assurance.schema.json");
+const reportSchema = readJson("schemas/assurance-report.schema.json");
 if (schema.$schema !== "https://json-schema.org/draft/2020-12/schema") errors.push("Unexpected JSON Schema dialect");
 if (!schema.$defs?.inventoryItemArray) errors.push("Schema must define inventoryItemArray");
+if (reportSchema.$schema !== schema.$schema || !reportSchema.required?.includes("subject") || !reportSchema.required?.includes("evidence")) errors.push("Assurance report schema is incomplete or uses a different dialect");
 const template = readJson("templates/production-assurance.json");
 if (template.schemaVersion !== 1 || !template.inventory || !template.runtime || !Array.isArray(template.scenarios)) errors.push("Template does not satisfy the manifest contract");
 
