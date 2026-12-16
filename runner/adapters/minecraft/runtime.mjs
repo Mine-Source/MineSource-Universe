@@ -9,6 +9,7 @@ import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
 import { executeScenario } from "../../core/scenario-engine.mjs";
 import { createReport, addCheck, recordFileEvidence, finalizeReport } from "../../core/report.mjs";
 import { inspectManifest } from "../../core/manifest-validator.mjs";
+import { syntheticUsername } from "../../core/actors.mjs";
 import { inspectPluginJar, compareDescriptorToManifest } from "../../core/discovery.mjs";
 
 function resolvePluginArtifact(manifest, cliPath) {
@@ -19,11 +20,7 @@ function resolvePluginArtifact(manifest, cliPath) {
   return absolute;
 }
 
-function idForActor(id) {
-  const normalized="MSQ"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,13);
-  return normalized;
-}
-
+const idForActor = syntheticUsername;
 export function parseJavaMajor(output) {
   const text=String(output??"");
   const match=text.match(/version\s+"([^"]+)"/i)||text.match(/openjdk\s+(\d+(?:\.\d+)?)/i);
