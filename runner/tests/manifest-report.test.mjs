@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectManifest } from "../core/manifest-validator.mjs";
-import { createReport, addCheck, finalizeReport } from "../core/report.mjs";
+import { createReport, addCheck, finalizeReport, recordFileEvidence, toAssuranceReport } from "../core/report.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 test("manifest inspection blocks missing Spigot target",()=>{
   const result=inspectManifest({runnerContract:3,schemaVersion:1,plugin:{id:"x",repository:"Mine-Source/x"},
@@ -40,4 +43,33 @@ test("runner passes only with hashed evidence and every required check green",()
   addCheck(report,{id:"paper",status:"passed",evidence:"paper-log"});
   addCheck(report,{id:"spigot",status:"passed",evidence:"spigot-log"});
   assert.equal(finalizeReport(report,["serverLogs"]).status,"PASSED");
+});
+test("normalized report conforms to the published assurance report schema",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"msqa-normalized-report-"));
+  try {
+    const evidenceFile=path.join(dir,"server.log");
+    fs.writeFileSync(evidenceFile,"synthetic evidence");
+    const report=createReport({
+      repository:"Mine-Source/Source-Test",
+      commit:"a".repeat(40),
+      artifactSha256:"b".repeat(64)
+    },{version:"0.1.0"});
+    recordFileEvidence(report,"paper-log","serverLogs",evidenceFile);
+    addCheck(report,{id:"runtime.paper",status:"passed",evidence:"paper-log"});
+    finalizeReport(report,["serverLogs"]);
+    const normalized=toAssuranceReport(report,{
+      platform:"Paper + Spigot",serverVersion:"Paper 1.21.11; Spigot 1.21.11",javaVersion:"Java 21"
+    });
+    assert.equal(normalized.run.status,"passed");
+    assert.equal(normalized.subject.commit,"a".repeat(40));
+    assert.equal(normalized.evidence[0].id,"paper-log");
+    assert.equal(normalized.gates[0].assertions[0].evidenceRef,"paper-log");
+  } finally {
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+});
+test("normalized report refuses non-commit placeholders",()=>{
+  const report=createReport({repository:"Mine-Source/x",commit:"local",artifactSha256:"a".repeat(64)},{version:"test"});
+  finalizeReport(report);
+  assert.throws(()=>toAssuranceReport(report,{}),/real 40-character Git commit SHA/);
 });
