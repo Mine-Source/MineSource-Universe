@@ -161,7 +161,7 @@ export function validateRuntimeManifest(manifest) {
     if(scenario.stateChanges===true&&(!Array.isArray(scenario.cleanup)||scenario.cleanup.length===0))
       errors.push(scenario.id+" changes state but has no cleanup");
     for(const step of scenario.steps||[]) {
-      if(!["console-command","player-command","player-chat","click-slot","wait","disconnect","reconnect"].includes(step.action))
+      if(!["console-command","player-command","player-chat","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
       if(step.actor!=="console"&&!actorIds.has(step.actor))
         errors.push(scenario.id+" references unknown actor "+step.actor);
