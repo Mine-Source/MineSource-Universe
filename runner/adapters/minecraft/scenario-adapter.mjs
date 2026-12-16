@@ -55,13 +55,10 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
           for(const item of client.snapshot().filter(e=>e.sequence>start)) {
             let recipientRole=profile.role;
             if(policy.visibility==="public-global") recipientRole="online-player";
-            else if(policy.visibility==="public-world") {
-              if(!scopeProfile?.world||!profile.world) throw new Error(policy.id+" requires a world on scopeActor and all actors.");
-              recipientRole=profile.world===scopeProfile.world?"same-world":"other-world";
-            } else if(policy.visibility==="public-permission") {
-              if(!policy.permission) throw new Error(policy.id+" requires an explicit permission node.");
-              recipientRole=(profile.permissions||[]).includes(policy.permission)?"permission-holder":"bystander";
-            }
+            else if(policy.visibility==="public-world")
+              throw new Error(policy.id+" is blocked: no live Bukkit world-state adapter is installed.");
+            else if(policy.visibility==="public-permission")
+              throw new Error(policy.id+" is blocked: no live Bukkit permission adapter is installed.");
             events.push({...item,recipientId:id,recipientRole});
           }
         }
