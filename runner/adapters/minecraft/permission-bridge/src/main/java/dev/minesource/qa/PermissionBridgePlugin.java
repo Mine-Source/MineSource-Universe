@@ -47,8 +47,8 @@ public final class PermissionBridgePlugin extends JavaPlugin {
         }
 
         String operation = args[0].toLowerCase(java.util.Locale.ROOT);
-        Player player = Bukkit.getPlayerExact(args[1]);
-        if (player == null) {
+        Player player = operation.equals("createworld") ? null : Bukkit.getPlayerExact(args[1]);
+        if (player == null && !operation.equals("createworld")) {
             sender.sendMessage("MSQA|ERROR|PLAYER_OFFLINE|" + args[1]);
             return true;
         }
