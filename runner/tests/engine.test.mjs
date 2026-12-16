@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateMessageDelivery } from "../core/message-policy.mjs";
+import { executeScenario } from "../core/scenario-engine.mjs";
+
+test("private message rejects broadcast leakage", () => {
+  const result=evaluateMessageDelivery({
+    id:"pm-privacy",visibility:"private-player",contentPattern:"secret hello",
+    allowedRecipients:["issuer"],requiredRecipients:["issuer"],
+    forbiddenRecipients:["bystander","same-world","other-world","online-player"]
+  },[{recipientRole:"issuer",text:"secret hello"},{recipientRole:"bystander",text:"secret hello"}]);
+  assert.equal(result.passed,false);
+  assert.match(result.failures.join(" "),/forbidden recipient|Private message/);
+});
+test("console-only output rejects player delivery", () => {
+  const result=evaluateMessageDelivery({
+    id:"console-debug",visibility:"console-only",contentPattern:"database migration",
+    allowedRecipients:["console"],requiredRecipients:["console"],forbiddenRecipients:["issuer","target","bystander"]
+  },[{recipientRole:"console",text:"database migration complete"},{recipientRole:"issuer",text:"database migration complete"}]);
+  assert.equal(result.passed,false);
+});
+test("sensitive message requires redacted audit when console receives it", () => {
+  const result=evaluateMessageDelivery({
+    id:"private-token",visibility:"private-player",contentPattern:"token=abc",sensitive:true,
+    consoleMayReceiveRedactedAudit:true,allowedRecipients:["issuer","console"],requiredRecipients:["issuer"],
+    forbiddenRecipients:["bystander","online-player"]
+  },[{recipientRole:"issuer",text:"token=abc"},{recipientRole:"console",text:"token=abc",redacted:false}]);
+  assert.equal(result.passed,false);
+  assert.match(result.failures.join(" "),/Sensitive message/);
+});
+test("state-changing scenario without cleanup is blocked before execution",async()=>{
+  let executed=false;
+  const result=await executeScenario({id:"no-cleanup",domain:"functional",assertions:["state-changed"],stateChanges:true,
+    steps:[{id:"mutate",action:"mutate",actor:"admin"}]},
+    {execute:async()=>{executed=true;},assert:async()=>true},{});
+  assert.equal(result.status,"failed"); assert.equal(executed,false);
+});
+test("cleanup runs after a failed scenario step",async()=>{
+  let cleaned=false;
+  const result=await executeScenario({id:"cleanup-on-failure",domain:"functional",assertions:["persisted"],stateChanges:true,
+    cleanup:["restore-fixture"],steps:[{id:"break",action:"break",actor:"admin"}]},
+    {prepare:async()=>{},execute:async()=>{throw new Error("synthetic failure");},assert:async()=>true,
+      cleanup:async()=>{cleaned=true;}},{});
+  assert.equal(cleaned,true); assert.equal(result.status,"failed");
+});
+test("cleanup failure is fatal",async()=>{
+  const result=await executeScenario({id:"cleanup-failure",domain:"functional",assertions:["x"],stateChanges:true,
+    cleanup:["restore"],steps:[{id:"noop",action:"noop",actor:"admin"}]},
+    {execute:async()=>true,assert:async()=>true,cleanup:async()=>{throw new Error("restore failed");}},{});
+  assert.equal(result.status,"failed"); assert.match(result.errors.join(" "),/Cleanup failed/);
+});
