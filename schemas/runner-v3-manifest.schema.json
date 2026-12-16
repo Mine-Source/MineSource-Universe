@@ -33,7 +33,8 @@
       "required": [
         "id",
         "name",
-        "repository"
+        "repository",
+        "domain"
       ],
       "properties": {
         "id": {
@@ -53,6 +54,19 @@
         },
         "description": {
           "type": "string"
+        },
+        "domain": {
+          "enum": [
+            "chat",
+            "economy",
+            "warp",
+            "games",
+            "cosmetics",
+            "admin",
+            "core",
+            "anticheat",
+            "generic"
+          ]
         }
       }
     },
