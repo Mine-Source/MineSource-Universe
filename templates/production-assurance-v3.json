@@ -104,7 +104,8 @@
     },
     "permissionBridgeJarPath": "runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar",
     "permissionBridgeSha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "permissionBridgeApiVersion": "1.21.11-R0.1-SNAPSHOT"
+    "permissionBridgeApiVersion": "1.21.11-R0.1-SNAPSHOT",
+    "clientVersion": "1.21.11"
   },
   "messagePolicies": [],
   "scenarios": [],
