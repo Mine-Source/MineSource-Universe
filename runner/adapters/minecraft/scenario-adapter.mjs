@@ -124,8 +124,10 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
       if(kind==="window-closed") return actor(actorId).getWindow()===null;
       if(kind==="window-slot-empty") {
         const target=actor(actorId);
+        const window=target.getWindow();
+        if(!window) return false;
         const slot=Number(args[0]);
-        const item=target.getWindow()?.slots?.find(value=>value.slot===slot);
+        const item=window.slots?.find(value=>value.slot===slot);
         return !item;
       }
       if(kind==="window-slot-item") {
