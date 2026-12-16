@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { EphemeralMinecraftServer, fileSha256 } from "./server.mjs";
 import { SyntheticMinecraftClient } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
@@ -18,6 +19,20 @@ function resolvePluginArtifact(manifest, cliPath) {
 function idForActor(id) {
   const normalized="Q"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,15);
   return normalized;
+}
+
+function verifyJava(java,expectedMajor) {
+  const result=spawnSync(java,["-version"],{encoding:"utf8",timeout:15000});
+  if(result.error) throw new Error("Cannot execute Java binary "+java+": "+result.error.message);
+  if(result.status!==0) throw new Error("Java version check failed for "+java+": "+String(result.stderr||result.stdout));
+  const output=String(result.stderr||"")+"\n"+String(result.stdout||"");
+  const match=output.match(/version\\s+"([^"]+)"/i)||output.match(/openjdk\\s+(\\d+(?:\\.\\d+)?)/i);
+  if(!match) throw new Error("Could not determine Java version from: "+output);
+  const parts=match[1].split(".");
+  const actual=parts[0]==="1"?Number(parts[1]):Number(parts[0]);
+  if(actual!==Number(expectedMajor))
+    throw new Error("Wrong Java runtime for Minecraft server. Expected Java "+expectedMajor+", found "+actual+" ("+match[1]+").");
+  return {major:actual,version:match[1],binary:java};
 }
 
 function writeJunit(report,file) {
@@ -71,6 +86,8 @@ export function validateRuntimeManifest(manifest) {
       if(!p.serverJarPath) errors.push(name+" serverJarPath is required for ephemeral runtime");
       if(!/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||""))) errors.push(name+" requires a pinned serverJarSha256");
       if(!p.minecraftVersion||!p.serverVersion) errors.push(name+" Minecraft and server versions must be pinned");
+      if(!Number.isInteger(p.javaVersion)||p.javaVersion<17) errors.push(name+" must declare a supported Java version.");
+      if(!p.javaExecutable) errors.push(name+" must declare javaExecutable.");
     }
   }
 
@@ -78,6 +95,10 @@ export function validateRuntimeManifest(manifest) {
   if(!execution.permissionBridgeJarPath) errors.push("permissionBridgeJarPath is required.");
   if(!/^[a-f0-9]{64}$/i.test(String(execution.permissionBridgeSha256||""))) errors.push("permissionBridgeSha256 must be a pinned SHA-256.");
   if(!execution.permissionBridgeApiVersion) errors.push("permissionBridgeApiVersion is required.");
+  for(const provider of execution.supportPlugins||[]) {
+    if(!provider.name||!provider.jarPath||!/^[a-f0-9]{64}$/i.test(String(provider.sha256||"")))
+      errors.push("Every support plugin requires name, jarPath and pinned SHA-256.");
+  }
   const profiles=execution.actors||[];
   const roles=new Set(profiles.map(a=>a.role));
   for(const role of ["console","admin","issuer","target","bystander","player"])
@@ -147,6 +168,14 @@ export async function runMinecraftMatrix(manifest, options={}) {
   const bridgeHash=fileSha256(bridgeJar);
   if(bridgeHash.toLowerCase()!==manifest.execution.permissionBridgeSha256.toLowerCase())
     throw new Error("QA permission bridge SHA-256 mismatch.");
+  const supportPlugins=(manifest.execution.supportPlugins||[]).map(provider=>{
+    const jarPath=path.resolve(provider.jarPath);
+    if(!fs.existsSync(jarPath)) throw new Error("Required support plugin JAR missing: "+provider.name+" at "+jarPath);
+    const actual=fileSha256(jarPath);
+    if(actual.toLowerCase()!==provider.sha256.toLowerCase())
+      throw new Error("Support plugin SHA-256 mismatch for "+provider.name);
+    return {name:provider.name,path:jarPath,sha256:actual};
+  });
   const outputDir=path.resolve(options.outputDir||"production-assurance");
   fs.mkdirSync(outputDir,{recursive:true});
   const report=createReport(
@@ -169,8 +198,9 @@ export async function runMinecraftMatrix(manifest, options={}) {
       pluginJar,
       pluginName:manifest.plugin.name,
       startupTimeoutSeconds:manifest.execution.timeouts.startupSeconds,
-      supportPluginJars:[bridgeJar],
-      supportPluginNames:["MineSourceQABridge"],
+      supportPluginJars:[bridgeJar,...supportPlugins.map(p=>p.path)],
+      supportPluginNames:["MineSourceQABridge",...supportPlugins.map(p=>p.name)],
+      maxPlayers:Math.max(20,manifest.execution.actors.length+5),
       java:platform.javaExecutable||"java"
     });
     const actors=new Map();
@@ -178,6 +208,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
     let runtimeStarted=false;
 
     try {
+      const javaInfo=verifyJava(platform.javaExecutable||"java",platform.javaVersion);
       const meta=await server.start();
       runtimeStarted=true;
 
@@ -291,6 +322,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
         platform:platform.name,
         startupCompleted:runtimeStarted,
         totalRuntimeMs:Date.now()-platformStart,
+        java:javaInfo||null,
         pluginSha256:pluginHash
       });
     }
@@ -300,6 +332,9 @@ export async function runMinecraftMatrix(manifest, options={}) {
   fs.writeFileSync(metricsFile,JSON.stringify(metrics,null,2)+"\n");
   recordFileEvidence(report,"metrics-json","metrics",metricsFile);
   recordFileEvidence(report,"plugin-jar","artifact",pluginJar);
+  recordFileEvidence(report,"qa-bridge-jar","artifact",bridgeJar);
+  for(const provider of supportPlugins)
+    recordFileEvidence(report,"support-"+provider.name.toLowerCase().replace(/[^a-z0-9-]/g,"-"),"artifact",provider.path);
 
   const junitFile=path.join(outputDir,"junit.xml");
   writeJunit(report,junitFile);
