@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import fs from "node:fs";
 import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
@@ -26,7 +27,8 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
     async prepare(scenario,context) {
       const starts=new Map();
       for(const [id,value] of actors) starts.set(id,value.sequence||value.snapshot().at(-1)?.sequence||0);
-      observations.set(scenario.id,{startedAt:Date.now(),starts,consoleStart:String(server.logText||"")});
+      const consoleOffset=server.logFile&&fs.existsSync(server.logFile)?fs.statSync(server.logFile).size:0;
+      observations.set(scenario.id,{startedAt:Date.now(),starts,consoleStart:String(server.logText||""),consoleOffset});
       if(context?.beforeScenario) await context.beforeScenario(scenario);
     },
     async execute(step) {
@@ -66,7 +68,7 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
         const events=[];
         for(const [id,client] of actors) {
           const profile=profiles.get(id);
-          if(!profile) continue;
+          if(!profile||!client.connected) continue;
           const start=baseline?.starts.get(id)??0;
           let recipientRole=profile.role;
           if(policy.visibility==="public-global") recipientRole="online-player";
@@ -83,8 +85,14 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
           for(const item of client.snapshot().filter(e=>e.sequence>start))
             events.push({...item,recipientId:id,recipientRole});
         }
-        const startLog=baseline?.consoleStart||"";
-        const freshLog=String(server.logText||"").slice(startLog.length);
+        let freshLog="";
+        if(server.logFile&&fs.existsSync(server.logFile)) {
+          const bytes=fs.readFileSync(server.logFile);
+          freshLog=bytes.subarray(baseline?.consoleOffset??bytes.length).toString("utf8");
+        } else {
+          const startLog=baseline?.consoleStart||"";
+          freshLog=String(server.logText||"").slice(startLog.length);
+        }
         for(const line of freshLog.split(/\r?\n/)) if(line)
           events.push({recipientId:"server-console",recipientRole:"console",channel:"console",text:line});
         return evaluateMessageDelivery(policy,events);
@@ -99,7 +107,11 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
       }
       if(kind==="console-log-contains"||kind==="console-log-not-contains") {
         const needle=escapeLiteral([actorId,...args].join(":"));
-        const freshLog=String(server.logText||"").slice((baseline?.consoleStart||"").length);
+        let freshLog="";
+        if(server.logFile&&fs.existsSync(server.logFile)) {
+          const bytes=fs.readFileSync(server.logFile);
+          freshLog=bytes.subarray(baseline?.consoleOffset??bytes.length).toString("utf8");
+        } else freshLog=String(server.logText||"").slice((baseline?.consoleStart||"").length);
         const matched=escapeLiteral(freshLog).includes(needle);
         return kind==="console-log-contains"?matched:!matched;
       }
