@@ -37,3 +37,15 @@ Para cada operación crítica se prueban al menos: caso válido, entrada vacía,
 ## Límite honesto
 
 Un servidor automatizado puede cubrir la mayor parte de los flujos reproducibles, pero no garantiza ausencia absoluta de errores. No reproduce por completo redes reales, hardware heterogéneo, comportamiento humano, todos los plugins externos ni meses de carga real. Las pruebas controladas en el servidor del usuario siguen siendo una validación final útil.
+
+## Matriz de plataformas obligatoria
+
+Para cada plugin Bukkit, Paper y Spigot son obligatorios. El nivel 9 de compatibilidad debe ejecutar, como mínimo, una matriz independiente de:
+
+1. Compilación contra la API de Spigot soportada, evitando que el código común dependa accidentalmente de clases Paper-only.
+2. Servidor Paper: instalación del JAR, enable, pruebas de comandos, permisos, eventos, GUIs, integraciones, reload/disable y logs.
+3. Servidor Spigot: los mismos controles críticos con el mismo JAR y dependencias compatibles.
+4. Purpur, cuando esté declarado, como ejecución adicional.
+5. Velocity, cuando exista módulo proxy, como matriz separada; no cuenta para cumplir Spigot.
+
+Un resultado Paper verde no compensa una prueba Spigot ausente o fallida. La matriz debe informar versión exacta de Minecraft, servidor, Java, dependencias, hash del JAR y resultado por plataforma. Las funciones opcionales Paper-only deben tener fallback seguro en Spigot y pruebas explícitas de ese fallback.
