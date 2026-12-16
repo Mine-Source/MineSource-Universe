@@ -47,3 +47,15 @@ test("unknown plugin capability is rejected rather than silently ignored",()=>{
   assert.equal(result.valid,false);
   assert.ok(result.errors.some(x=>x.includes("Unknown capability")));
 });
+
+test("optional scenarios do not count toward mandatory domain capability coverage",()=>{
+  const profile=domainProfile("generic");
+  const result=inspectDomainCoverage({
+    plugin:{domain:"generic",capabilities:["lifecycle"]},
+    inventory:{events:[{id:"lifecycle"}]},
+    scenarios:[{id:"startup-and-shutdown",required:false,covers:profile.commonDimensions}]
+  });
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(error=>error.includes("startup-and-shutdown")));
+  assert.ok(result.errors.some(error=>error.includes("Common Poka-Yoke")));
+});
