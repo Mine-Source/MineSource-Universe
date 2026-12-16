@@ -96,6 +96,10 @@ export function validateRuntimeManifest(manifest) {
   for(const policy of manifest.messagePolicies||[]) {
     if(policy.visibility==="public-global"&&Number(policy.minimumRecipients)<3)
       errors.push(policy.id+" must require at least three online synthetic recipients.");
+    if(policy.visibility==="public-world")
+      errors.push(policy.id+" requires the Bukkit world-state bridge; declared actor world metadata is not sufficient runtime proof.");
+    if(policy.visibility==="public-permission")
+      errors.push(policy.id+" requires the Bukkit permission bridge; declared actor permission metadata is not sufficient runtime proof.");
     if(!Array.isArray(policy.tests)||policy.tests.length===0) errors.push(policy.id+" must link at least one executable message policy scenario.");
     for(const id of policy.tests||[]) {
       const scenario=scenarios.find(s=>s.id===id);
