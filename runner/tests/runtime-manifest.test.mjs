@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -69,4 +69,11 @@ test("Bukkit bridge metrics parser reads typed resource counters",()=>{
 test("Bukkit bridge metrics parser rejects missing or non-numeric fields",()=>{
   assert.throws(()=>parseBridgeMetrics("no metrics","SourceWarp"),/unavailable/);
   assert.throws(()=>parseBridgeMetrics("MSQA|METRICS|SourceWarp|heapUsedBytes|NaN","SourceWarp"),/Invalid numeric metric/);
+});
+
+test("Bukkit bridge metadata parser enforces the pinned Paper API version",()=>{
+  const info=parseBridgeInfo("MSQA|INFO|MineSourceQABridge|1.0.0|1.21.11-R0.1-SNAPSHOT","1.21.11-R0.1-SNAPSHOT");
+  assert.equal(info.name,"MineSourceQABridge");
+  assert.equal(info.version,"1.0.0");
+  assert.throws(()=>parseBridgeInfo("MSQA|INFO|MineSourceQABridge|1.0.0|1.20.4-R0.1-SNAPSHOT","1.21.11-R0.1-SNAPSHOT"),/compiled against Paper API/);
 });
