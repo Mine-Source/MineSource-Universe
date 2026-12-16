@@ -1,0 +1,143 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import net from "node:net";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { Rcon } from "rcon-client";
+
+function sha256(file) {
+  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+}
+
+async function freePort() {
+  return await new Promise((resolve,reject)=>{
+    const server=net.createServer();
+    server.once("error",reject);
+    server.listen(0,"127.0.0.1",()=>{
+      const port=server.address().port;
+      server.close(error=>error?reject(error):resolve(port));
+    });
+  });
+}
+
+function waitFor(predicate, timeoutMs, description, pollMs=250) {
+  return (async()=>{
+    const end=Date.now()+timeoutMs;
+    while(Date.now()<end) {
+      const value=predicate();
+      if(value) return value;
+      await delay(pollMs);
+    }
+    throw new Error("Timed out waiting for "+description);
+  })();
+}
+
+export class EphemeralMinecraftServer {
+  constructor(options) {
+    this.options=options;
+    this.process=null;
+    this.rcon=null;
+    this.logFile=null;
+    this.logStream=null;
+    this.logText="";
+    this.directory=null;
+    this.stopping=false;
+  }
+
+  async start() {
+    const {platform,serverJar,pluginJar,pluginName,java="java",startupTimeoutSeconds=180,javaArgs=[]}=this.options;
+    if(!["Paper","Spigot","Purpur"].includes(platform)) throw new Error("Unsupported Bukkit server platform: "+platform);
+    if(!fs.existsSync(serverJar)) throw new Error(platform+" server JAR missing: "+serverJar);
+    if(!fs.existsSync(pluginJar)) throw new Error("Plugin JAR missing: "+pluginJar);
+    this.directory=fs.mkdtempSync(path.join(os.tmpdir(),"minesource-"+platform.toLowerCase()+"-"));
+    const pluginsDir=path.join(this.directory,"plugins");
+    fs.mkdirSync(pluginsDir,{recursive:true});
+    const serverName=platform.toLowerCase()+".jar";
+    const serverTarget=path.join(this.directory,serverName);
+    const pluginTarget=path.join(pluginsDir,path.basename(pluginJar));
+    fs.copyFileSync(serverJar,serverTarget);
+    fs.copyFileSync(pluginJar,pluginTarget);
+    const port=await freePort(), rconPort=await freePort();
+    this.options.port=port;
+    this.options.rconPort=rconPort;
+    this.options.rconPassword=crypto.randomBytes(24).toString("hex");
+    fs.writeFileSync(path.join(this.directory,"eula.txt"),"eula=true\n");
+    fs.writeFileSync(path.join(this.directory,"server.properties"),[
+      "server-ip=127.0.0.1","server-port="+port,"online-mode=false","max-players=64",
+      "view-distance=4","simulation-distance=4","spawn-protection=0","difficulty=peaceful",
+      "gamemode=creative","level-type=minecraft:flat","generate-structures=false",
+      "enable-rcon=true","rcon.port="+rconPort,"rcon.ip=127.0.0.1",
+      "rcon.password="+this.options.rconPassword,"broadcast-rcon-to-ops=false",
+      "sync-chunk-writes=true",""
+    ].join("\n"));
+    this.logFile=path.join(this.directory,"server.log");
+    this.logStream=fs.createWriteStream(this.logFile,{flags:"a"});
+    const args=[...javaArgs,"-Xms512M","-Xmx2G","-XX:+UseG1GC",
+      "-XX:StartFlightRecording=filename="+path.join(this.directory,"server.jfr")+",settings=profile,dumponexit=true,maxsize=128m",
+      "-jar",serverName,"--nogui"];
+    this.process=spawn(java,args,{cwd:this.directory,stdio:["ignore","pipe","pipe"],windowsHide:true});
+    const append=(chunk)=>{
+      const value=String(chunk);
+      this.logText=(this.logText+value).slice(-8*1024*1024);
+      this.logStream.write(value);
+    };
+    this.process.stdout.on("data",append);
+    this.process.stderr.on("data",append);
+    this.process.on("error",error=>append("\nQA_PROCESS_ERROR "+(error.stack||error)+"\n"));
+    await waitFor(()=>{
+      if(this.process.exitCode!==null) throw new Error(platform+" exited during startup.\n"+this.logText.slice(-12000));
+      return this.logText.includes("Done (") &&
+        new RegExp("Enabling "+pluginName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(this.logText);
+    },startupTimeoutSeconds*1000,platform+" server and "+pluginName+" enable");
+    if(/Error occurred while enabling|Could not load.*plugin|NoClassDefFoundError|Exception in server tick loop|OutOfMemoryError/i.test(this.logText)) {
+      throw new Error(platform+" startup log contains fatal errors.\n"+this.logText.slice(-12000));
+    }
+    const expected=String(this.options.serverJarSha256||"").toLowerCase();
+    const actual=sha256(serverJar);
+    if(expected && actual!==expected) throw new Error(platform+" server SHA-256 mismatch: expected "+expected+", got "+actual);
+    await waitFor(()=>this.connectRcon().catch(()=>null),30000,platform+" RCON");
+    return {platform,directory:this.directory,port,rconPort,serverJarSha256:actual,pluginJarSha256:sha256(pluginJar)};
+  }
+
+  async connectRcon() {
+    if(this.rcon) return this.rcon;
+    this.rcon=await Rcon.connect({host:"127.0.0.1",port:this.options.rconPort,password:this.options.rconPassword});
+    return this.rcon;
+  }
+
+  async command(command) {
+    if(!this.rcon) await this.connectRcon();
+    return await this.rcon.send(String(command));
+  }
+
+  async stop(timeoutMs=20000) {
+    if(this.stopping) return;
+    this.stopping=true;
+    try { if(this.rcon) await this.rcon.send("stop"); } catch {}
+    const proc=this.process;
+    if(proc && proc.exitCode===null) {
+      try {
+        await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(timeoutMs)]);
+      } catch {}
+      if(proc.exitCode===null) {
+        proc.kill("SIGTERM");
+        await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(5000)]);
+      }
+      if(proc.exitCode===null) proc.kill("SIGKILL");
+    }
+    try { if(this.rcon) await this.rcon.end(); } catch {}
+    this.rcon=null;
+    if(this.logStream) await new Promise(resolve=>this.logStream.end(resolve));
+    return {exitCode:proc?.exitCode??null,signal:proc?.signalCode??null,logFile:this.logFile,log:this.logText};
+  }
+
+  async cleanup() {
+    await this.stop();
+    if(this.directory) fs.rmSync(this.directory,{recursive:true,force:true});
+    this.directory=null;
+  }
+}
+
+export { sha256 as fileSha256 };
