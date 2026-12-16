@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "organization": "Mine-Source",
+  "plugins": [
+    {
+      "id": "source-core",
+      "name": "Source-Core",
+      "repository": "Mine-Source/Source-Core",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "Core utilities and shared services",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-admin",
+      "name": "Source-Admin",
+      "repository": "Mine-Source/Source-Admin",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "GUI-first server administration",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-economy",
+      "name": "Source-Economy",
+      "repository": "Mine-Source/Source-Economy",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "Economy, ledger and transactional systems",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-chat",
+      "name": "Source-Chat",
+      "repository": "Mine-Source/Source-Chat",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "Chat, moderation and messaging",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-warp",
+      "name": "Source-Warp",
+      "repository": "Mine-Source/Source-Warp",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "Teleportation, homes, warps and portals",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-games",
+      "name": "Source-Games",
+      "repository": "Mine-Source/Source-Games",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "Minigames and arena lifecycle",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-cosmetics",
+      "name": "Source-Cosmetics",
+      "repository": "Mine-Source/Source-Cosmetics",
+      "platforms": [
+        "Paper",
+        "Spigot",
+        "Purpur"
+      ],
+      "role": "Cosmetics, collections and shop",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    },
+    {
+      "id": "source-anticheatvolt",
+      "name": "Source-AnticheatVolt",
+      "repository": "Mine-Source/Source-AnticheatVolt",
+      "platforms": [
+        "Paper",
+        "Velocity"
+      ],
+      "role": "Anti-cheat and proxy integration",
+      "assuranceManifest": ".github/qa/production-assurance.json",
+      "status": "onboarding"
+    }
+  ]
+}
