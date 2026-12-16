@@ -36,7 +36,7 @@ export class EphemeralMinecraftServer {
   }
 
   async start() {
-    const {platform,serverJar,pluginJar,pluginName,java="java",startupTimeoutSeconds=180,javaArgs=[]}=this.options;
+    const {platform,serverJar,pluginJar,pluginName,java="java",startupTimeoutSeconds=180,javaArgs=[],supportPluginJars=[],supportPluginNames=[]}=this.options;
     if(!["Paper","Spigot","Purpur"].includes(platform)) throw new Error("Unsupported Bukkit server platform: "+platform);
     if(!fs.existsSync(serverJar)) throw new Error(platform+" server JAR missing: "+serverJar);
     if(!fs.existsSync(pluginJar)) throw new Error("Plugin JAR missing: "+pluginJar);
@@ -51,6 +51,14 @@ export class EphemeralMinecraftServer {
     const serverName=platform.toLowerCase()+".jar";
     fs.copyFileSync(serverJar,path.join(this.directory,serverName));
     fs.copyFileSync(pluginJar,path.join(pluginsDir,path.basename(pluginJar)));
+    const seenNames=new Set([path.basename(pluginJar).toLowerCase()]);
+    for(const supportJar of supportPluginJars) {
+      if(!fs.existsSync(supportJar)) throw new Error("Support plugin JAR missing: "+supportJar);
+      const name=path.basename(supportJar);
+      if(seenNames.has(name.toLowerCase())) throw new Error("Duplicate plugin filename in isolated server: "+name);
+      seenNames.add(name.toLowerCase());
+      fs.copyFileSync(supportJar,path.join(pluginsDir,name));
+    }
     const port=await freePort(),rconPort=await freePort();
     this.options.port=port; this.options.rconPort=rconPort;
     this.options.rconPassword=crypto.randomBytes(24).toString("hex");
@@ -79,7 +87,9 @@ export class EphemeralMinecraftServer {
     await waitFor(()=>{
       if(this.process.exitCode!==null) throw new Error(platform+" exited during startup.\n"+this.logText.slice(-12000));
       const escaped=String(pluginName).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-      return this.logText.includes("Done (")&&new RegExp("Enabling "+escaped+"\\b","i").test(this.logText);
+      const names=[pluginName,...supportPluginNames].filter(Boolean).map(name=>"enabling "+String(name).toLowerCase());
+      const lowerLog=this.logText.toLowerCase();
+      return this.logText.includes("Done (")&&names.every(name=>lowerLog.includes(name));
     },startupTimeoutSeconds*1000,platform+" server and "+pluginName+" enable");
     if(/Error occurred while enabling|Could not load.*plugin|NoClassDefFoundError|Exception in server tick loop|OutOfMemoryError/i.test(this.logText))
       throw new Error(platform+" startup log contains fatal errors.\n"+this.logText.slice(-12000));
