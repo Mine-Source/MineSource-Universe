@@ -1,5 +1,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import Ajv from "ajv";
+import addFormats from "ajv-formats";
 
 export function createReport(subject, runner) {
   return {schemaVersion:1,subject,runner,startedAt:new Date().toISOString(),checks:[],evidence:[],
@@ -42,4 +46,105 @@ export function recordFileEvidence(report, id, name, filePath) {
     bytes:fs.statSync(filePath).size};
   report.evidence.push(evidence);
   return evidence;
+}
+function mapEvidenceType(name) {
+  if(name==="junit") return "junit";
+  if(name==="metrics") return "metrics";
+  if(name==="artifact") return "jar";
+  if(name==="serverLogs"||name==="clientLogs") return "log";
+  if(name==="jfr") return "trace";
+  if(name==="discovery"||name==="integrations") return "json";
+  return "other";
+}
+
+function mapGateStatus(status) {
+  if(status==="passed") return "passed";
+  if(status==="failed") return "failed";
+  if(status==="blocked") return "blocked";
+  return "not-applicable";
+}
+
+export function toAssuranceReport(report,environment={}) {
+  const commit=String(report.subject?.commit||"");
+  if(!/^[a-f0-9]{40}$/i.test(commit))
+    throw new Error("A real 40-character Git commit SHA is required to publish an assurance report.");
+  const artifactSha256=String(report.subject?.artifactSha256||"");
+  if(!/^[a-f0-9]{64}$/i.test(artifactSha256))
+    throw new Error("A valid plugin artifact SHA-256 is required to publish an assurance report.");
+
+  const evidence=report.evidence.map(item=>({
+    id:item.id,
+    type:mapEvidenceType(item.name),
+    name:item.name,
+    sha256:item.sha256
+  }));
+  const evidenceIds=new Set(evidence.map(item=>item.id));
+  const gates=report.checks.map(check=>({
+    id:check.id,
+    status:mapGateStatus(check.status),
+    assertions:[{
+      id:check.id,
+      status:check.status,
+      message:String(check.details||check.status),
+      ...(evidenceIds.has(check.evidence)?{evidenceRef:check.evidence}:{})
+    }]
+  }));
+  const missingEvidence=report.missingEvidence||[];
+  if(missingEvidence.length>0) {
+    gates.push({
+      id:"evidence.required-artifacts",
+      status:"blocked",
+      assertions:missingEvidence.map(name=>({
+        id:"missing:"+name,status:"blocked",message:"Required evidence missing: "+name
+      }))
+    });
+  }
+  if((report.orphanedPassedChecks||[]).length>0) {
+    gates.push({
+      id:"evidence.passed-check-links",
+      status:"blocked",
+      assertions:report.orphanedPassedChecks.map(id=>({
+        id:"orphaned:"+id,status:"blocked",message:"Passed check has no hash-verified evidence reference: "+id
+      }))
+    });
+  }
+
+  const status=report.status==="PASSED"?"passed":
+    report.summary.failed>0?"failed":"blocked";
+  const result={
+    schemaVersion:1,
+    run:{
+      id:report.runId||crypto.randomUUID(),
+      startedAt:report.startedAt,
+      finishedAt:report.finishedAt||new Date().toISOString(),
+      status
+    },
+    subject:{
+      repository:String(report.subject.repository||""),
+      commit,
+      artifactSha256
+    },
+    environment:{
+      runnerVersion:String(report.runner?.version||"unknown"),
+      platform:String(environment.platform||"Paper + Spigot"),
+      serverVersion:String(environment.serverVersion||"unknown"),
+      javaVersion:String(environment.javaVersion||"unknown")
+    },
+    summary:report.summary,
+    gates,
+    evidence
+  };
+
+  const currentFile=fileURLToPath(import.meta.url);
+  const repoRoot=path.resolve(path.dirname(currentFile),"../..");
+  const schemaPath=path.join(repoRoot,"schemas","assurance-report.schema.json");
+  const schema=JSON.parse(fs.readFileSync(schemaPath,"utf8"));
+  const ajv=new Ajv({allErrors:true,strict:false});
+  addFormats(ajv);
+  const validate=ajv.compile(schema);
+  if(!validate(result)) {
+    const details=(validate.errors||[]).map(error=>error.instancePath+" "+error.message).join("; ");
+    throw new Error("Generated assurance report failed schema validation: "+details);
+  }
+  return result;
 }
