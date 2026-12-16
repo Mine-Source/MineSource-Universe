@@ -167,7 +167,8 @@ export class EphemeralMinecraftServer {
     return this.stopResult;
   }
   async cleanup() {
-    await this.stop();
+    const result=await this.stop();
+    if(result?.alive) throw new Error("Refusing to remove an active server workspace: "+this.directory);
     if(this.directory) fs.rmSync(this.directory,{recursive:true,force:true});
     this.directory=null;
   }
