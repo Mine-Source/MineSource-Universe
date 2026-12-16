@@ -21,18 +21,24 @@ function idForActor(id) {
   return normalized;
 }
 
+export function parseJavaMajor(output) {
+  const text=String(output??"");
+  const match=text.match(/version\s+"([^"]+)"/i)||text.match(/openjdk\s+(\d+(?:\.\d+)?)/i);
+  if(!match) throw new Error("Could not determine Java version from: "+text);
+  const parts=match[1].split(".");
+  const major=parts[0]==="1"?Number(parts[1]):Number(parts[0]);
+  if(!Number.isInteger(major)||major<1) throw new Error("Invalid Java version: "+match[1]);
+  return {major,version:match[1]};
+}
+
 function verifyJava(java,expectedMajor) {
   const result=spawnSync(java,["-version"],{encoding:"utf8",timeout:15000});
   if(result.error) throw new Error("Cannot execute Java binary "+java+": "+result.error.message);
   if(result.status!==0) throw new Error("Java version check failed for "+java+": "+String(result.stderr||result.stdout));
-  const output=String(result.stderr||"")+"\n"+String(result.stdout||"");
-  const match=output.match(/version\\s+"([^"]+)"/i)||output.match(/openjdk\\s+(\\d+(?:\\.\\d+)?)/i);
-  if(!match) throw new Error("Could not determine Java version from: "+output);
-  const parts=match[1].split(".");
-  const actual=parts[0]==="1"?Number(parts[1]):Number(parts[0]);
-  if(actual!==Number(expectedMajor))
-    throw new Error("Wrong Java runtime for Minecraft server. Expected Java "+expectedMajor+", found "+actual+" ("+match[1]+").");
-  return {major:actual,version:match[1],binary:java};
+  const parsed=parseJavaMajor(String(result.stderr||"")+"\n"+String(result.stdout||""));
+  if(parsed.major!==Number(expectedMajor))
+    throw new Error("Wrong Java runtime for Minecraft server. Expected Java "+expectedMajor+", found "+parsed.major+" ("+parsed.version+").");
+  return {...parsed,binary:java};
 }
 
 function writeJunit(report,file) {
