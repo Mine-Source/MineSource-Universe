@@ -22,13 +22,15 @@ export function finalizeReport(report, requiredEvidence = []) {
   report.summary.failed=report.checks.filter(c=>c.status==="failed").length;
   report.summary.skipped=report.checks.filter(c=>c.status==="skipped").length;
   report.summary.blocked=report.checks.filter(c=>c.status==="blocked").length;
-  const evidenceIds=new Set(report.evidence.filter(e=>e.sha256).map(e=>e.id));
-  const missingEvidence=requiredEvidence.filter(name=>!report.evidence.some(e=>e.name===name&&e.sha256));
+  const validHashes=report.evidence.filter(e=>/^[a-f0-9]{64}$/i.test(String(e.sha256||"")));
+  const evidenceIds=new Set(validHashes.map(e=>e.id));
+  const missingEvidence=requiredEvidence.filter(name=>!validHashes.some(e=>e.name===name));
   const orphanedPassedChecks=report.checks.filter(c=>c.status==="passed"&&!evidenceIds.has(c.evidence)).map(c=>c.id);
   const requiredFailures=report.checks.filter(c=>c.required&&c.status!=="passed");
+  const hasRequiredChecks=report.checks.some(c=>c.required);
   report.missingEvidence=missingEvidence;
   report.orphanedPassedChecks=orphanedPassedChecks;
-  report.status=requiredFailures.length===0&&missingEvidence.length===0&&orphanedPassedChecks.length===0?"PASSED":"BLOCKED";
+  report.status=hasRequiredChecks&&requiredFailures.length===0&&missingEvidence.length===0&&orphanedPassedChecks.length===0?"PASSED":"BLOCKED";
   report.finishedAt=new Date().toISOString();
   return report;
 }
