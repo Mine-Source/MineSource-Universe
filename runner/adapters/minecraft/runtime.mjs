@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { EphemeralMinecraftServer, fileSha256 } from "./server.mjs";
 import { SyntheticMinecraftClient } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
@@ -34,6 +35,30 @@ function writeJunit(report,file) {
   const skipped=report.checks.filter(c=>c.status==="skipped").length;
   fs.writeFileSync(file,'<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="MineSource Production Assurance" tests="'+report.checks.length+
     '" failures="'+failures+'" skipped="'+skipped+'">'+cases+'</testsuite>\n');
+}
+
+function redactText(value,manifest) {
+  let text=String(value??"");
+  for(const policy of manifest.messagePolicies||[]) {
+    const literal=String(policy.contentPattern||"");
+    if(literal) text=text.split(literal).join("[REDACTED:"+String(policy.id)+"]");
+  }
+  text=text.replace(/((?:password|token|secret|api[-_]?key|authorization)\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|[^\\s,;]+)/gi,"$1[REDACTED]");
+  text=text.replace(/(Bearer\\s+)[A-Za-z0-9._~+\\/-]+=*/gi,"$1[REDACTED]");
+  return text;
+}
+
+function sanitizeClientEvents(actors) {
+  const result={};
+  for(const [id,client] of actors) {
+    result[id]=client.snapshot().map(event=>({
+      sequence:event.sequence,at:event.at,actor:event.actor,role:event.role,channel:event.channel,
+      textSha256:crypto.createHash("sha256").update(String(event.text??"")).digest("hex"),
+      textLength:String(event.text??"").length,
+      contentOmitted:true
+    }));
+  }
+  return result;
 }
 
 export function validateRuntimeManifest(manifest) {
