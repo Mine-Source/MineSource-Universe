@@ -19,7 +19,8 @@ export function inspectManifest(manifest) {
     }
   }
   const messageIds = new Set();
-  for (const policy of manifest.messagePolicies || []) {
+  const policies = manifest.messagePolicies || [];
+  for (const policy of policies) {
     need(Boolean(policy.id && policy.trigger && policy.visibility), "message policy requires id, trigger and visibility");
     need(!messageIds.has(policy.id), "duplicate message policy: " + policy.id);
     messageIds.add(policy.id);
@@ -27,13 +28,25 @@ export function inspectManifest(manifest) {
     for (const role of policy.forbiddenRecipients || []) need(!allow.has(role), policy.id + " both allows and forbids " + role);
     for (const role of policy.requiredRecipients || []) need(allow.has(role), policy.id + " requires but does not allow " + role);
     if (policy.visibility === "console-only") need(allow.has("console"), policy.id + " console-only must allow console");
+    if (policy.visibility === "private-player") need((policy.forbiddenRecipients || []).includes("target"), policy.id + " private-player must explicitly forbid target");
+    if (policy.visibility === "private-target") need((policy.forbiddenRecipients || []).includes("issuer"), policy.id + " private-target must explicitly forbid issuer");
     if (["private-player","private-target","actionbar-private","title-private","bossbar-private"].includes(policy.visibility)) {
       need((policy.forbiddenRecipients || []).some(role => ["bystander","same-world","other-world","permission-holder","online-player"].includes(role)),
         policy.id + " private policy must explicitly forbid unrelated audiences");
     }
+    if (policy.visibility === "public-global") need(allow.has("online-player") && (policy.requiredRecipients || []).includes("online-player"),
+      policy.id + " public-global must require online-player delivery");
+    if (policy.visibility === "public-world") need(allow.has("same-world") && (policy.forbiddenRecipients || []).includes("other-world"),
+      policy.id + " public-world must allow same-world and forbid other-world");
+    if (policy.visibility === "public-permission") need(allow.has("permission-holder") && (policy.forbiddenRecipients || []).includes("bystander"),
+      policy.id + " public-permission must require explicit permission audience and forbid bystanders");
     if (policy.sensitive === true) need(policy.consoleMayReceiveRedactedAudit !== undefined,
       policy.id + " sensitive policy must explicitly decide redacted console audit");
   }
+  const sourceIds = new Set((inventory.messageSources || []).map(x => x.id));
+  for (const id of sourceIds) need(policies.some(p => p.trigger === id), "message source has no delivery policy: " + id);
+  for (const policy of policies) need(sourceIds.has(policy.trigger), "message policy references unknown source: " + policy.trigger);
+
   const scenarioIds = new Set();
   for (const scenario of manifest.scenarios || []) {
     need(Boolean(scenario.id), "scenario id is required");
@@ -44,7 +57,10 @@ export function inspectManifest(manifest) {
     if (scenario.required !== false && scenario.stateChanges === true)
       need(Array.isArray(scenario.cleanup) && scenario.cleanup.length > 0, scenario.id + " changes state but has no cleanup");
   }
-  need((manifest.scenarios || []).some(s => s.required !== false), "at least one required executable scenario is needed");
+  need(scenarioIds.size > 0 && (manifest.scenarios || []).some(s => s.required !== false), "at least one required executable scenario is needed");
+  for (const kind of kinds) for (const item of inventory[kind] || []) {
+    for (const id of item.tests || []) need(scenarioIds.has(id), kind + "/" + item.id + " references unknown test scenario: " + id);
+  }
   const controls = new Set(manifest.pokaYoke?.requiredDimensions || []);
   for (const c of ["invalid-input","missing-input","boundaries","permission-denial","duplicate","replay","concurrency","stale-state","disconnect","persistence-failure","rollback","privacy-leak"])
     need(controls.has(c), "Poka-Yoke dimension missing: " + c);
@@ -59,16 +75,14 @@ export function inspectManifest(manifest) {
 
 function makePlan(manifest) {
   const entries = Object.entries(manifest.inventory || {}).flatMap(([kind, items]) =>
-    (items || []).map(item => ({ id: item.id, kind, risk: item.risk, tests: item.tests })));
-  return {
-    format:"minesource-assurance-plan-v1", runnerContract:3, plugin:manifest.plugin,
+    (items || []).map(item => ({ id:item.id, kind, risk:item.risk, tests:item.tests })));
+  return { format:"minesource-assurance-plan-v1", runnerContract:3, plugin:manifest.plugin,
     inventory:{surfaces:entries.length,entries}, platforms:manifest.platforms,
     scenarioCount:(manifest.scenarios || []).length, messagePolicyCount:(manifest.messagePolicies || []).length,
-    generatedAt:new Date().toISOString()
-  };
+    generatedAt:new Date().toISOString() };
 }
 
-const [command, file] = process.argv.slice(2);
+const [command,file]=process.argv.slice(2);
 try {
   if (!["validate","plan"].includes(command) || !file) {
     console.error("Usage: node runner/cli.mjs <validate|plan> <manifest.json>"); process.exitCode=2;
