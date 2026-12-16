@@ -59,3 +59,7 @@ Se conservan también:
 - [Índice de auditorías](docs/audits/README.md).
 
 El estado al 16 de diciembre de 2026 es de evaluación en curso: ningún plugin tiene todavía Production Assurance Passed con el estándar completo. El informe diferencia defectos potenciales del producto, fallos de harness y cobertura pendiente.
+
+## Política obligatoria de plataformas
+
+Todos los plugins Bukkit del ecosistema deben soportar **Paper y Spigot**. Ambos son objetivos obligatorios de compilación y pruebas de runtime; declarar una plataforma en el catálogo expresa el objetivo requerido, no una certificación ya obtenida. **Purpur** puede añadirse como plataforma adicional y **Velocity** solo como plataforma complementaria para módulos proxy, nunca como sustituto de Paper o Spigot. Consulta [la política de compatibilidad](docs/platform-compatibility.md).

@@ -5,7 +5,8 @@
     "name": "Replace Me",
     "repository": "Mine-Source/replace-me",
     "platforms": [
-      "Paper"
+      "Paper",
+      "Spigot"
     ],
     "minecraftVersions": [],
     "javaVersions": []

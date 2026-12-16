@@ -50,7 +50,20 @@
               "Purpur",
               "Velocity"
             ]
-          }
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": "Paper"
+              }
+            },
+            {
+              "contains": {
+                "const": "Spigot"
+              }
+            }
+          ],
+          "description": "Every Bukkit plugin must declare both Paper and Spigot. Additional platforms such as Purpur or Velocity may be listed but do not replace either required platform."
         },
         "minecraftVersions": {
           "type": "array",
