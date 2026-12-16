@@ -68,6 +68,10 @@ export function validateRuntimeManifest(manifest) {
     usernames.add(username);
   }
 
+  if(!execution.permissionBridgeJarPath) errors.push("permissionBridgeJarPath is required.");
+  if(!/^[a-f0-9]{64}$/i.test(String(execution.permissionBridgeSha256||""))) errors.push("permissionBridgeSha256 must be a pinned SHA-256.");
+  if(!execution.permissionBridgeApiVersion) errors.push("permissionBridgeApiVersion is required.");
+
   const timeouts=manifest.execution?.timeouts;
   if(!timeouts) errors.push("Runtime timeouts are required.");
   else {
@@ -121,6 +125,11 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
   const pluginJar=resolvePluginArtifact(manifest,options.pluginJar);
   const pluginHash=fileSha256(pluginJar);
+  const bridgeJar=path.resolve(manifest.execution.permissionBridgeJarPath);
+  if(!fs.existsSync(bridgeJar)) throw new Error("QA permission bridge JAR missing: "+bridgeJar);
+  const bridgeHash=fileSha256(bridgeJar);
+  if(bridgeHash.toLowerCase()!==manifest.execution.permissionBridgeSha256.toLowerCase())
+    throw new Error("QA permission bridge SHA-256 mismatch.");
   const bridgeJar=path.resolve(manifest.execution.permissionBridgeJarPath);
   if(!fs.existsSync(bridgeJar)) throw new Error("QA permission bridge JAR missing: "+bridgeJar);
   const bridgeHash=fileSha256(bridgeJar);
