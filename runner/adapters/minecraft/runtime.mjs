@@ -97,6 +97,28 @@ function sanitizeClientEvents(actors) {
   return result;
 }
 
+export function parseBridgeMetrics(response,pluginName) {
+  const line=String(response||"").split(/\r?\n/).find(value=>value.includes("MSQA|METRICS|"+pluginName+"|"));
+  if(!line) throw new Error("Bukkit QA bridge metrics unavailable for "+pluginName+": "+String(response));
+  const parts=line.trim().split("|");
+  if(parts.length<5||parts[0]!=="MSQA"||parts[1]!=="METRICS") throw new Error("Invalid QA metrics response: "+line);
+  const metrics={pluginName:parts[2]};
+  for(let i=3;i+1<parts.length;i+=2) {
+    const value=Number(parts[i+1]);
+    if(!Number.isFinite(value)) throw new Error("Invalid numeric metric "+parts[i]+": "+parts[i+1]);
+    metrics[parts[i]]=value;
+  }
+  const required=["heapUsedBytes","heapCommittedBytes","heapMaxBytes","threadCount","pluginPendingTasks",
+    "totalPendingTasks","entityCount","loadedChunks","onlinePlayers"];
+  for(const key of required) if(!Object.hasOwn(metrics,key)) throw new Error("Missing QA runtime metric: "+key);
+  return metrics;
+}
+
+async function readBridgeMetrics(server,pluginName) {
+  const response=await server.command("msqa metrics "+pluginName);
+  return parseBridgeMetrics(response,pluginName);
+}
+
 export function validateRuntimeManifest(manifest) {
   const errors=[];
   const platforms=manifest.platforms||[];
@@ -294,6 +316,8 @@ export async function runMinecraftMatrix(manifest, options={}) {
       }
 
       const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
+      const baselineMetrics=await readBridgeMetrics(server,manifest.plugin.name);
+      metrics.push({platform:platform.name,stage:"baseline",...baselineMetrics});
       addCheck(report,{id:"runtime."+platform.name+".startup",status:"passed",evidence:"pending"});
 
       for(const scenario of manifest.scenarios.filter(s=>!s.platforms||s.platforms.includes(platform.name))) {
@@ -305,12 +329,30 @@ export async function runMinecraftMatrix(manifest, options={}) {
           failOnScenarioFailure:true
         });
         if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
-        metrics.push({
-          platform:platform.name,
-          scenario:scenario.id,
-          durationMs:Date.now()-scenarioStarted,
-          status:result.status
-        });
+        let resourceMetrics;
+        try {
+          resourceMetrics=await readBridgeMetrics(server,manifest.plugin.name);
+          const taskDelta=resourceMetrics.pluginPendingTasks-baselineMetrics.pluginPendingTasks;
+          const heapDeltaMb=(resourceMetrics.heapUsedBytes-baselineMetrics.heapUsedBytes)/1048576;
+          const taskBudget=Number(manifest.performance.budgets.maxTaskLeakCount);
+          const heapBudget=Number(manifest.performance.budgets.maxHeapDeltaMb);
+          if(taskDelta>taskBudget) {
+            result.status="failed";
+            result.errors.push("Plugin task count grew by "+taskDelta+" above maxTaskLeakCount "+taskBudget+".");
+          }
+          if(heapDeltaMb>heapBudget) {
+            result.status="failed";
+            result.errors.push("Heap usage grew by "+heapDeltaMb.toFixed(2)+" MiB above maxHeapDeltaMb "+heapBudget+".");
+          }
+          metrics.push({platform:platform.name,scenario:scenario.id,stage:"after-scenario",
+            durationMs:Date.now()-scenarioStarted,taskDelta,heapDeltaMb,...resourceMetrics,status:result.status});
+        } catch(error) {
+          result.status="failed";
+          result.errors.push("Runtime resource metrics failed: "+String(error?.message||error));
+          metrics.push({platform:platform.name,scenario:scenario.id,stage:"metrics-error",
+            error:String(error?.message||error),status:"failed"});
+        }
+        if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
         report.checks.push({
           id:"scenario."+platform.name+"."+scenario.id,
           status:result.status==="passed"?"passed":"failed",
