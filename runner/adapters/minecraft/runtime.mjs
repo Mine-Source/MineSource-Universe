@@ -121,6 +121,18 @@ export function parseBridgeMetrics(response,pluginName) {
   return metrics;
 }
 
+export function parseBridgeInfo(response,expectedApiVersion) {
+  const line=String(response||"").split(/\r?\n/).find(value=>value.includes("MSQA|INFO|MineSourceQABridge|"));
+  if(!line) throw new Error("Bukkit QA bridge metadata unavailable: "+String(response));
+  const parts=line.trim().split("|");
+  if(parts.length!==5||parts[0]!=="MSQA"||parts[1]!=="INFO")
+    throw new Error("Invalid QA bridge metadata response: "+line);
+  const info={name:parts[2],version:parts[3],paperApiVersion:parts[4]};
+  if(info.paperApiVersion!==expectedApiVersion)
+    throw new Error("QA bridge compiled against Paper API "+info.paperApiVersion+" but manifest pins "+expectedApiVersion+".");
+  return info;
+}
+
 async function readBridgeMetrics(server,pluginName) {
   const response=await server.command("msqa metrics "+pluginName);
   return parseBridgeMetrics(response,pluginName);
@@ -300,6 +312,11 @@ export async function runMinecraftMatrix(manifest, options={}) {
       javaInfo=verifyJava(platform.javaExecutable||"java",platform.javaVersion);
       const meta=await server.start();
       runtimeStarted=true;
+      const bridgeInfo=parseBridgeInfo(
+        await server.command("msqa info"),
+        manifest.execution.permissionBridgeApiVersion
+      );
+      metrics.push({platform:platform.name,stage:"bridge",...bridgeInfo});
 
       for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
         const client=new SyntheticMinecraftClient({
