@@ -6,7 +6,7 @@
   <version>1.0.0</version>
   <name>MineSource QA Bridge</name>
   <properties>
-    <maven.compiler.release>17</maven.compiler.release>
+    <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <paperApiVersion>1.21.11-R0.1-SNAPSHOT</paperApiVersion>
   </properties>
@@ -25,13 +25,25 @@
     </dependency>
   </dependencies>
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>bridge.properties</exclude></excludes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes><include>bridge.properties</include></includes>
+      </resource>
+    </resources>
     <finalName>minesource-qa-bridge</finalName>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.14.1</version>
-        <configuration><release>17</release></configuration>
+        <configuration><release>21</release></configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
