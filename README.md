@@ -62,4 +62,4 @@ El estado al 16 de diciembre de 2026 es de evaluación en curso: ningún plugin 
 
 ## Política obligatoria de plataformas
 
-Todos los plugins Bukkit del ecosistema deben soportar **Paper y Spigot**. Ambos son objetivos obligatorios de compilación y pruebas de runtime; declarar una plataforma en el catálogo expresa el objetivo requerido, no una certificación ya obtenida. **Purpur** puede añadirse como plataforma adicional y **Velocity** solo como plataforma complementaria para módulos proxy, nunca como sustituto de Paper o Spigot. Consulta [la política de compatibilidad](docs/platform-compatibility.md).
+Los ocho plugins Bukkit del ecosistema deben soportar **Paper y Spigot**. Ambos son objetivos obligatorios de compilación y pruebas de runtime; declarar una plataforma en el catálogo expresa el objetivo requerido, no una certificación ya obtenida. **Purpur** puede añadirse como plataforma adicional. **Velocity está permitido únicamente para el módulo proxy de Source-AnticheatVolt** y no se habilita para los otros siete plugins por ahora. Ninguna plataforma adicional sustituye Paper o Spigot. Consulta [la política de compatibilidad](docs/platform-compatibility.md).
