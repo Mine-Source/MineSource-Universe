@@ -13,7 +13,9 @@ export function createMinecraftScenarioAdapter({server,actors}) {
 
   return {
     async prepare(scenario,context) {
-      observations.set(scenario.id,{steps:[],startedAt:Date.now()});
+      const starts=new Map();
+      for(const [id,value] of actors) starts.set(id,value.sequence||value.snapshot().at(-1)?.sequence||0);
+      observations.set(scenario.id,{steps:[],startedAt:Date.now(),starts,consoleStart:String(server.logText||"")});
       if(context?.beforeScenario) await context.beforeScenario(scenario);
     },
     async execute(step) {
@@ -47,7 +49,6 @@ export function createMinecraftScenarioAdapter({server,actors}) {
         default:
           throw new Error("Unsupported scenario action: "+step.action);
       }
-      observations.get(step.scenarioId||"")?.steps.push(result);
       return result;
     },
     async assert(assertion,scenario) {
@@ -56,12 +57,15 @@ export function createMinecraftScenarioAdapter({server,actors}) {
         const target=actor(actorId);
         if(target===server) throw new Error("Message assertions target player actors; use console-log assertions for console output.");
         const needle=escapeLiteral(args.join(":"));
-        const matched=target.snapshot().some(e=>escapeLiteral(e.text).includes(needle));
+        const start=observations.get(scenario.id)?.starts.get(actorId)??0;
+        const matched=target.snapshot().some(e=>e.sequence>start&&escapeLiteral(e.text).includes(needle));
         return kind==="message-received"?matched:!matched;
       }
       if(kind==="console-log-contains"||kind==="console-log-not-contains") {
         const needle=escapeLiteral([actorId,...args].join(":"));
-        const matched=escapeLiteral(server.logText).includes(needle);
+        const startLog=observations.get(scenario.id)?.consoleStart||"";
+        const freshLog=String(server.logText).slice(startLog.length);
+        const matched=escapeLiteral(freshLog).includes(needle);
         return kind==="console-log-contains"?matched:!matched;
       }
       if(kind==="window-title-contains") {
