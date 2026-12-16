@@ -38,7 +38,7 @@ Desde la raíz del repo:
 
 1. Sin PASS con inventario incompleto, prueba ausente, skipped requerido, aserción vacía o evidencia faltante.
 2. Ningún click destructivo sin fixture aislado, pre/postcondiciones y cleanup.
-3. Cada ruta de mensajes declara receptores permitidos y prohibidos.
+3. Cada ruta de mensajes declara receptores permitidos y prohibidos; los selectores se comparan como texto literal para evitar ReDoS por regex.
 4. Mensajes privados nunca llegan a terceros; contenido sensible a consola solo como auditoría redacted explícita.
 5. Pruebas ofensivas solo contra sandbox local efímero y datos sintéticos.
 6. El mismo JAR SHA-256 se prueba en Paper y Spigot.
