@@ -13,13 +13,21 @@ function normalize(value) {
 }
 function flattenPermissions(permissions) {
   if(!permissions||typeof permissions!=="object"||Array.isArray(permissions)) return [];
-  return Object.entries(permissions).map(([id,definition])=>({
-    id,
-    default:typeof definition==="object"?definition.default??null:null,
-    description:typeof definition==="object"?definition.description??"": "",
-    children:typeof definition==="object"&&definition.children&&typeof definition.children==="object"
-      ?Object.keys(definition.children):[]
-  }));
+  const discovered=new Map();
+  for(const [id,definition] of Object.entries(permissions)) {
+    const children=typeof definition==="object"&&definition.children&&typeof definition.children==="object"
+      ?Object.keys(definition.children):[];
+    discovered.set(normalize(id),{
+      id,default:typeof definition==="object"?definition.default??null:null,
+      description:typeof definition==="object"?definition.description??"": "",
+      children
+    });
+    for(const child of children) {
+      const key=normalize(child);
+      if(!discovered.has(key)) discovered.set(key,{id:child,default:null,description:"",children:[],inheritedFrom:id});
+    }
+  }
+  return [...discovered.values()];
 }
 
 export function parsePluginDescriptor(source,descriptorName="plugin.yml") {
@@ -56,6 +64,14 @@ export function parsePluginDescriptor(source,descriptorName="plugin.yml") {
       if(typeof dep==="string") paperDependencies.push({name:dep,required:true,source:"paper-plugin.yml"});
       else if(dep&&typeof dep==="object"&&dep.name)
         paperDependencies.push({name:String(dep.name),required:dep.required!==false,source:"paper-plugin.yml"});
+    }
+  } else if(paperServer&&typeof paperServer==="object") {
+    for(const [name,dep] of Object.entries(paperServer)) {
+      paperDependencies.push({
+        name,
+        required:typeof dep==="object"?dep.required!==false:true,
+        source:"paper-plugin.yml"
+      });
     }
   }
   return {
