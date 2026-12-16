@@ -5,7 +5,8 @@
     "id": "replace-me",
     "name": "Replace Me",
     "repository": "Mine-Source/replace-me",
-    "module": "server"
+    "module": "server",
+    "domain": "generic"
   },
   "artifact": {
     "path": "target/replace-me.jar",
