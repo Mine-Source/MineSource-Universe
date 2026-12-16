@@ -6,7 +6,10 @@
     "name": "Replace Me",
     "repository": "Mine-Source/replace-me",
     "module": "server",
-    "domain": "generic"
+    "domain": "generic",
+    "capabilities": [
+      "lifecycle"
+    ]
   },
   "artifact": {
     "path": "target/replace-me.jar",
