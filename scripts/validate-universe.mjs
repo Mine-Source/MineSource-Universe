@@ -22,6 +22,9 @@ for (const plugin of catalog.plugins || []) {
     for (const required of ["Paper", "Spigot"]) {
       if (!plugin.platforms.includes(required)) errors.push(`${plugin.id}: required platform ${required} is missing`);
     }
+    if (plugin.platforms.includes("Velocity") && plugin.id !== "source-anticheatvolt") {
+      errors.push(`${plugin.id}: Velocity is reserved exclusively for the Source-AnticheatVolt proxy module`);
+    }
   }
 }
 
