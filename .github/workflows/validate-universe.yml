@@ -20,6 +20,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Validate catalog, schema and template
         run: node scripts/validate-universe.mjs
       - name: Compile JSON Schemas
@@ -28,8 +32,9 @@ jobs:
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/assurance-report.schema.json
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v2-manifest.schema.json
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v3-manifest.schema.json
+          npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv validate --spec=draft2020 -s schemas/runner-v3-manifest.schema.json -d templates/production-assurance-v3.json
       - name: Run universal runner self-tests
         run: node --test runner/tests/*.test.mjs
       - name: Validate JSON syntax
         run: |
-          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','schemas/assurance-report.schema.json','schemas/runner-v2-manifest.schema.json','schemas/runner-v3-manifest.schema.json','templates/production-assurance.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','schemas/assurance-report.schema.json','schemas/runner-v2-manifest.schema.json','schemas/runner-v3-manifest.schema.json','templates/production-assurance.json','templates/production-assurance-v3.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
