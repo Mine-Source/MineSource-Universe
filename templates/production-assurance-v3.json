@@ -170,7 +170,12 @@
         "id": "smoke",
         "players": 2,
         "durationSeconds": 60,
-        "actionsPerSecond": 1
+        "actionsPerSecond": 1,
+        "command": "/help",
+        "actorIds": [
+          "player",
+          "guest"
+        ]
       }
     ],
     "budgets": {
