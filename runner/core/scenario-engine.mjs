@@ -1,11 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
 function withTimeout(promise, seconds, label) {
   const timeout = Math.max(1, Number(seconds || 30));
-  let timer;
-  return Promise.race([
-    Promise.resolve(promise),
-    delay(timeout * 1000).then(() => { throw new Error(label + " timed out after " + timeout + "s"); })
-  ]).finally(() => clearTimeout(timer));
+  const controller = new AbortController();
+  const timeoutPromise = delay(timeout * 1000, undefined, { signal: controller.signal })
+    .then(() => { throw new Error(label + " timed out after " + timeout + "s"); });
+  return Promise.race([Promise.resolve(promise), timeoutPromise])
+    .finally(() => controller.abort());
 }
 
 /**
