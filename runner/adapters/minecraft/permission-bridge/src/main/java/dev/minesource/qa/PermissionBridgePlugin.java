@@ -4,6 +4,11 @@ import java.util.Map;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.util.UUID;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.Locale;
+import org.bukkit.scheduler.BukkitTask;
 import java.util.Properties;
 import java.io.InputStream;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,9 +28,53 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class PermissionBridgePlugin extends JavaPlugin {
     private final Map<UUID, PermissionAttachment> attachments = new ConcurrentHashMap<>();
+    private final Deque<Long> tickIntervalsNanos = new ArrayDeque<>();
+    private volatile long lastTickNanos;
+    private BukkitTask tickMonitor;
+
+    @Override
+    public void onEnable() {
+        tickMonitor = Bukkit.getScheduler().runTaskTimer(this, this::recordTickInterval, 1L, 1L);
+    }
+
+    private synchronized void recordTickInterval() {
+        long now = System.nanoTime();
+        if (lastTickNanos != 0L) {
+            tickIntervalsNanos.addLast(now - lastTickNanos);
+            while (tickIntervalsNanos.size() > 2400) tickIntervalsNanos.removeFirst();
+        }
+        lastTickNanos = now;
+    }
+
+    private static double percentileMillis(long[] values, double percentile) {
+        if (values.length == 0) return Double.NaN;
+        Arrays.sort(values);
+        int index = Math.min(values.length - 1,
+            Math.max(0, (int) Math.ceil(percentile * values.length) - 1));
+        return values[index] / 1_000_000.0;
+    }
+
+    private double paperMsptP95() {
+        try {
+            Object value = Bukkit.class.getMethod("getTickTimes").invoke(null);
+            if (!(value instanceof long[] samples)) return Double.NaN;
+            return percentileMillis(Arrays.stream(samples).filter(sample -> sample > 0).toArray(), 0.95);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return Double.NaN;
+        }
+    }
+
+    private synchronized double tickIntervalP95Ms() {
+        long[] samples = tickIntervalsNanos.stream().mapToLong(Long::longValue).toArray();
+        return percentileMillis(samples, 0.95);
+    }
 
     @Override
     public void onDisable() {
+        if (tickMonitor != null) {
+            tickMonitor.cancel();
+            tickMonitor = null;
+        }
         for (Map.Entry<UUID, PermissionAttachment> entry : attachments.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) {
@@ -89,7 +138,6 @@ public final class PermissionBridgePlugin extends JavaPlugin {
                     sender.sendMessage("MSQA|ERROR|PLUGIN_NOT_FOUND|" + args[1]);
                     return true;
                 }
-                Runtime runtime = Runtime.getRuntime();
                 MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
                 int pluginTasks = (int) Bukkit.getScheduler().getPendingTasks().stream()
                     .filter(task -> task.getOwner().equals(target)).count();
@@ -99,16 +147,23 @@ public final class PermissionBridgePlugin extends JavaPlugin {
                     .mapToInt(world -> world.getLoadedChunks().length).sum();
                 int players = Bukkit.getOnlinePlayers().size();
                 int threads = ManagementFactory.getThreadMXBean().getThreadCount();
-                sender.sendMessage("MSQA|METRICS|" + target.getName() +
-                    "|heapUsedBytes|" + Math.max(0, heap.getUsed()) +
-                    "|heapCommittedBytes|" + Math.max(0, heap.getCommitted()) +
-                    "|heapMaxBytes|" + Math.max(0, heap.getMax()) +
-                    "|threadCount|" + threads +
-                    "|pluginPendingTasks|" + pluginTasks +
-                    "|totalPendingTasks|" + Bukkit.getScheduler().getPendingTasks().size() +
-                    "|entityCount|" + entityCount +
-                    "|loadedChunks|" + loadedChunks +
-                    "|onlinePlayers|" + players);
+                double paperMspt = paperMsptP95();
+                double tickInterval = tickIntervalP95Ms();
+                StringBuilder metrics = new StringBuilder("MSQA|METRICS|").append(target.getName())
+                    .append("|heapUsedBytes|").append(Math.max(0, heap.getUsed()))
+                    .append("|heapCommittedBytes|").append(Math.max(0, heap.getCommitted()))
+                    .append("|heapMaxBytes|").append(Math.max(0, heap.getMax()))
+                    .append("|threadCount|").append(threads)
+                    .append("|pluginPendingTasks|").append(pluginTasks)
+                    .append("|totalPendingTasks|").append(Bukkit.getScheduler().getPendingTasks().size())
+                    .append("|entityCount|").append(entityCount)
+                    .append("|loadedChunks|").append(loadedChunks)
+                    .append("|onlinePlayers|").append(players);
+                if (Double.isFinite(paperMspt))
+                    metrics.append("|msptP95|").append(String.format(Locale.ROOT, "%.3f", paperMspt));
+                if (Double.isFinite(tickInterval))
+                    metrics.append("|tickIntervalP95Ms|").append(String.format(Locale.ROOT, "%.3f", tickInterval));
+                sender.sendMessage(metrics.toString());
                 return true;
             }
             case "createworld" -> {
