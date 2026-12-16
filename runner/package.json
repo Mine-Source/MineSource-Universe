@@ -4,5 +4,6 @@
   "private":true,
   "type":"module",
   "engines":{"node":">=22"},
-  "scripts":{"test":"node --test tests/*.test.mjs"}
+  "scripts":{"test":"node --test tests/*.test.mjs"},
+  "dependencies":{"mineflayer":"4.39.1","rcon-client":"4.2.0"}
 }
