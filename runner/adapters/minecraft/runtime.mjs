@@ -416,8 +416,29 @@ export async function runMinecraftMatrix(manifest, options={}) {
             result.status="failed";
             result.errors.push("Heap usage grew by "+heapDeltaMb.toFixed(2)+" MiB above maxHeapDeltaMb "+heapBudget+".");
           }
+          let tickMetricName;
+          let tickP95DeltaMs;
+          let tickBudget;
+          if(platform.name==="Paper") {
+            tickMetricName="msptP95";
+            tickBudget=Number(manifest.performance.budgets.maxMsptDeltaP95);
+          } else {
+            tickMetricName="tickIntervalP95Ms";
+            tickBudget=Number(manifest.performance.budgets.maxTickIntervalDeltaP95Ms);
+          }
+          if(!Number.isFinite(Number(baselineMetrics[tickMetricName]))||!Number.isFinite(Number(resourceMetrics[tickMetricName]))) {
+            result.status="failed";
+            result.errors.push("Required "+tickMetricName+" measurement unavailable on "+platform.name+"; performance cannot be certified.");
+          } else {
+            tickP95DeltaMs=Number(resourceMetrics[tickMetricName])-Number(baselineMetrics[tickMetricName]);
+            if(tickP95DeltaMs>tickBudget) {
+              result.status="failed";
+              result.errors.push(tickMetricName+" delta p95 grew by "+tickP95DeltaMs.toFixed(3)+" ms above budget "+tickBudget+" ms.");
+            }
+          }
           metrics.push({platform:platform.name,scenario:scenario.id,stage:"after-scenario",
-            durationMs:Date.now()-scenarioStarted,taskDelta,heapDeltaMb,...resourceMetrics,status:result.status});
+            durationMs:Date.now()-scenarioStarted,taskDelta,heapDeltaMb,tickMetricName,tickP95DeltaMs,tickBudget,
+            ...resourceMetrics,status:result.status});
         } catch(error) {
           result.status="failed";
           result.errors.push("Runtime resource metrics failed: "+String(error?.message||error));
