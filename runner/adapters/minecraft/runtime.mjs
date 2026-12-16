@@ -64,7 +64,13 @@ function redactText(value,manifest) {
   let text=String(value??"");
   for(const policy of manifest.messagePolicies||[]) {
     const literal=String(policy.contentPattern||"");
+    if(literal) {
+      const escaped=literal.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\  for(const policy of manifest.messagePolicies||[]) {
+    const literal=String(policy.contentPattern||"");
     if(literal) text=text.split(literal).join("[REDACTED:"+String(policy.id)+"]");
+  }");
+      text=text.replace(new RegExp(escaped,"gi"),"[REDACTED:"+String(policy.id)+"]");
+    }
   }
   text=text.replace(/((?:password|token|secret|api[-_]?key|authorization)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,"$1[REDACTED]");
   text=text.replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi,"$1[REDACTED]");
