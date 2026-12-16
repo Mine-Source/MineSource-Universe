@@ -127,6 +127,8 @@ export function validateRuntimeManifest(manifest) {
       if(!Number.isInteger(timeouts[key])||timeouts[key]<1) errors.push("Invalid runtime timeout: "+key);
   }
 
+  if(typeof execution.clientVersion!=="string"||!execution.clientVersion.trim()) errors.push("A pinned synthetic clientVersion is required.");
+
   const scenarios=manifest.scenarios||[];
   const scenarioIds=new Set();
   for(const scenario of scenarios) {
@@ -257,6 +259,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
         const scenarioStarted=Date.now();
         const result=await executeScenario(scenario,adapter,{platform,actors,server,manifest},{
           stepTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
+          scenarioTimeoutSeconds:manifest.execution.timeouts.scenarioSeconds,
           cleanupTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           failOnScenarioFailure:true
         });
