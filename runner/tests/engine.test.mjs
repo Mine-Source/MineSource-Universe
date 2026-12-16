@@ -1,3 +1,4 @@
+import { syntheticUsername } from "../core/actors.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateMessageDelivery } from "../core/message-policy.mjs";
@@ -48,4 +49,12 @@ test("cleanup failure is fatal",async()=>{
     cleanup:["restore"],steps:[{id:"noop",action:"noop",actor:"admin"}]},
     {execute:async()=>true,assert:async()=>true,cleanup:async()=>{throw new Error("restore failed");}},{});
   assert.equal(result.status,"failed"); assert.match(result.errors.join(" "),/Cleanup failed/);
+});
+test("synthetic Minecraft usernames are valid, deterministic and bounded",()=>{
+  assert.equal(syntheticUsername("admin"),"MSQadmin");
+  assert.equal(syntheticUsername("a very long actor id"),"MSQaverylongact");
+  assert.match(syntheticUsername("actor-123"),/^[A-Za-z0-9_]{3,16}$/);
+});
+test("synthetic actor IDs that normalize to nothing are rejected",()=>{
+  assert.throws(()=>syntheticUsername("___---"),/at least one ASCII letter or digit/);
 });
