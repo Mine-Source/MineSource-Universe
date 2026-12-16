@@ -35,7 +35,7 @@ MineSource Universe será el **control plane de calidad** de los proyectos Mine-
 
 ## Estado inicial
 
-El repositorio se está preparando como infraestructura común. La existencia del catálogo o de una plantilla **no certifica** por sí sola ningún plugin. Cada proyecto debe completar su inventario funcional y ejecutar sus pruebas específicas antes de poder superar el gate de producción.
+El repositorio se está preparando como infraestructura común. El motor compartido y sus contratos están en [runner/](runner/README.md), con versión v3 para trazabilidad, Poka-Yoke y routing de mensajes. La existencia del catálogo o de una plantilla **no certifica** por sí sola ningún plugin. Cada proyecto debe completar su inventario funcional y ejecutar sus pruebas específicas antes de poder superar el gate de producción.
 
 ## Uso
 
@@ -47,7 +47,7 @@ El repositorio se está preparando como infraestructura común. La existencia de
 6. Ejecutar el workflow común y corregir todos los fallos.
 7. Publicar solo cuando todos los gates obligatorios estén aprobados y los artefactos correspondan al mismo commit.
 
-Consulta [la arquitectura](docs/architecture.md), [los niveles de prueba](docs/testing-levels.md), [la política de certificación](docs/release-gates.md) y [la operación](docs/operations.md), [el harness Minecraft](docs/minecraft-harness.md) y [cómo contribuir](docs/contribution.md).
+Consulta [el blueprint del simulador universal](docs/universal-assurance-blueprint.md), [la política de mensajes](docs/message-delivery-policy.md), [la arquitectura](docs/architecture.md), [los niveles de prueba](docs/testing-levels.md), [la política de certificación](docs/release-gates.md) y [la operación](docs/operations.md), [el harness Minecraft](docs/minecraft-harness.md) y [cómo contribuir](docs/contribution.md).
 
 ## Auditoría y roadmap de producción
 
