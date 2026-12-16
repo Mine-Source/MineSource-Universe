@@ -39,4 +39,6 @@ Guardar reporte consolidado JSON, JUnit XML, logs, matriz de compatibilidad, has
 
 ## Gate obligatorio Paper + Spigot
 
-Ningún plugin Bukkit puede recibir **Production Assurance Passed** sin evidencia aprobada en **Paper y Spigot** para el mismo commit y el mismo hash del JAR. Se requiere build/API compatibility, arranque, enable, smoke funcional, permisos, comandos, eventos, GUIs aplicables, integraciones, reload y disable en ambas plataformas. Una matriz incompleta, un job omitido o una prueba Spigot fallida bloquea la publicación certificada. Purpur y Velocity son plataformas adicionales cuando se declaran; ninguna sustituye Paper o Spigot.
+Ningún plugin Bukkit puede recibir **Production Assurance Passed** sin evidencia aprobada en **Paper y Spigot** para el mismo commit y el mismo hash del JAR. Se requiere build/API compatibility, arranque, enable, smoke funcional, permisos, comandos, eventos, GUIs aplicables, integraciones, reload y disable en ambas plataformas. Una matriz incompleta, un job omitido o una prueba Spigot fallida bloquea la publicación certificada.
+
+Purpur es una plataforma adicional cuando se declara. **Velocity solo se permite para el módulo proxy de Source-AnticheatVolt**, con pruebas proxy independientes y adicionales. No se habilita soporte Velocity en los otros siete plugins por ahora. Velocity nunca sustituye Paper o Spigot.
