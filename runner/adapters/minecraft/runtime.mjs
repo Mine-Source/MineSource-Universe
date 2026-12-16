@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { spawnSync } from "node:child_process";
 import { EphemeralMinecraftServer, fileSha256 } from "./server.mjs";
 import { SyntheticMinecraftClient } from "./client.mjs";
@@ -158,6 +159,55 @@ export function evaluatePerformanceDelta(platform,baseline,current,budgets) {
   };
 }
 
+export async function runSyntheticLoadProfile(profile,actors,options={}) {
+  const actorIds=profile.actorIds||[];
+  const players=Number(profile.players);
+  const durationSeconds=Number(profile.durationSeconds);
+  const actionsPerSecond=Number(profile.actionsPerSecond);
+  if(!Array.isArray(actorIds)||actorIds.length===0) throw new Error(profile.id+" requires actorIds.");
+  if(players!==actorIds.length) throw new Error(profile.id+" players must equal actorIds length.");
+  if(!/^\/[^\r\n]{1,255}$/.test(String(profile.command||""))) throw new Error(profile.id+" command must be an explicit slash command.");
+  if(!Number.isFinite(durationSeconds)||durationSeconds<1||durationSeconds>3600) throw new Error(profile.id+" durationSeconds is outside the allowed range.");
+  if(!Number.isFinite(actionsPerSecond)||actionsPerSecond<=0||actionsPerSecond>1000) throw new Error(profile.id+" actionsPerSecond is outside the allowed range.");
+  const clients=actorIds.map(id=>{
+    const client=actors.get(id);
+    if(!client||!client.connected) throw new Error(profile.id+" references unavailable synthetic actor "+id);
+    return {id,client};
+  });
+  const start=Date.now();
+  const deadline=start+durationSeconds*1000;
+  const intervalMs=1000/actionsPerSecond;
+  let nextDispatch=start;
+  let count=0;
+  let errors=0;
+  const actorDispatches=new Map(actorIds.map(id=>[id,0]));
+  let index=0;
+  while(Date.now()<deadline) {
+    const wait=Math.max(0,nextDispatch-Date.now());
+    if(wait>0) await delay(wait);
+    if(Date.now()>=deadline) break;
+    const selected=clients[index%clients.length];
+    index++;
+    try {
+      await selected.client.command(profile.command,0);
+      count++;
+      actorDispatches.set(selected.id,actorDispatches.get(selected.id)+1);
+    } catch {
+      errors++;
+    }
+    nextDispatch+=intervalMs;
+    if(nextDispatch<Date.now()-intervalMs) nextDispatch=Date.now();
+  }
+  const elapsedMs=Date.now()-start;
+  return {
+    id:profile.id,command:profile.command,players:clients.length,
+    durationMs:elapsedMs,actionsPerSecondConfigured:actionsPerSecond,
+    dispatched:count,errors,actualActionsPerSecond:elapsedMs>0?count/(elapsedMs/1000):0,
+    actorDispatches:Object.fromEntries(actorDispatches),
+    passed:errors===0&&count>0
+  };
+}
+
 async function readBridgeMetrics(server,pluginName) {
   const response=await server.command("msqa metrics "+pluginName);
   return parseBridgeMetrics(response,pluginName);
@@ -222,6 +272,21 @@ export function validateRuntimeManifest(manifest) {
     const worldName=profile.world||"world";
     if(!/^[A-Za-z0-9_-]{1,32}$/.test(worldName))
       errors.push("Invalid synthetic world name for actor "+profile.id+": "+worldName);
+  }
+
+  const loadProfiles=manifest.performance?.loadProfiles||[];
+  const syntheticIds=new Set(profiles.filter(profile=>profile.role!=="console").map(profile=>profile.id));
+  const loadProfileIds=new Set();
+  for(const profile of loadProfiles) {
+    if(!profile.id||loadProfileIds.has(profile.id)) errors.push("Load profile IDs must be present and unique: "+profile.id);
+    loadProfileIds.add(profile.id);
+    if(!/^\/[^\r\n]{1,255}$/.test(String(profile.command||""))) errors.push(profile.id+" requires an explicit safe slash command.");
+    if(!Array.isArray(profile.actorIds)||profile.actorIds.length===0) errors.push(profile.id+" requires actorIds.");
+    if(Number(profile.players)!==profile.actorIds?.length) errors.push(profile.id+" players must equal actorIds length.");
+    if(Number(profile.durationSeconds)<1||Number(profile.durationSeconds)>3600) errors.push(profile.id+" durationSeconds must be between 1 and 3600.");
+    if(!Number.isFinite(Number(profile.actionsPerSecond))||Number(profile.actionsPerSecond)<=0||Number(profile.actionsPerSecond)>1000)
+      errors.push(profile.id+" actionsPerSecond must be greater than 0 and at most 1000.");
+    for(const actorId of profile.actorIds||[]) if(!syntheticIds.has(actorId)) errors.push(profile.id+" references unknown/non-player load actor "+actorId);
   }
 
   const scenarios=manifest.scenarios||[];
@@ -463,6 +528,40 @@ export async function runMinecraftMatrix(manifest, options={}) {
             error:String(error?.message||error),status:"failed"});
         }
         if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
+      for(const profile of manifest.performance.loadProfiles||[]) {
+        const loadStarted=Date.now();
+        let loadResult;
+        let loadStatus="passed";
+        let loadDetails="";
+        try {
+          loadResult=await runSyntheticLoadProfile(profile,actors);
+          const afterLoad=await readBridgeMetrics(server,manifest.plugin.name);
+          const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,afterLoad,manifest.performance.budgets);
+          const taskDelta=afterLoad.pluginPendingTasks-baselineMetrics.pluginPendingTasks;
+          const heapDeltaMb=(afterLoad.heapUsedBytes-baselineMetrics.heapUsedBytes)/1048576;
+          if(!loadResult.passed) throw new Error("Load profile had "+loadResult.errors+" failed dispatches or no executed requests.");
+          if(!performanceResult.passed) throw new Error(performanceResult.error);
+          if(taskDelta>Number(manifest.performance.budgets.maxTaskLeakCount))
+            throw new Error("Load profile task growth "+taskDelta+" exceeds maxTaskLeakCount.");
+          if(heapDeltaMb>Number(manifest.performance.budgets.maxHeapDeltaMb))
+            throw new Error("Load profile heap growth "+heapDeltaMb.toFixed(2)+" MiB exceeds maxHeapDeltaMb.");
+          metrics.push({platform:platform.name,stage:"load-profile",...loadResult,taskDelta,heapDeltaMb,
+            tickMetric:performanceResult.metricName,tickP95DeltaMs:performanceResult.deltaMs,
+            metricSnapshot:afterLoad,status:"passed"});
+        } catch(error) {
+          loadStatus="failed";
+          loadDetails=String(error?.stack||error);
+          scenarioFailure=true;
+          metrics.push({platform:platform.name,stage:"load-profile",profile:profile.id,
+            durationMs:Date.now()-loadStarted,error:String(error?.message||error),status:"failed"});
+        }
+        report.checks.push({
+          id:"load-profile."+platform.name+"."+profile.id,
+          status:loadStatus,required:true,evidence:"pending",
+          details:loadDetails||JSON.stringify(loadResult)
+        });
+      }
+
         report.checks.push({
           id:"scenario."+platform.name+"."+scenario.id,
           status:result.status==="passed"?"passed":"failed",
@@ -550,6 +649,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
       for(const check of report.checks.filter(c=>
         c.id==="runtime."+platform.name+".startup"||
         c.id.startsWith("scenario."+platform.name+".")||
+        c.id.startsWith("load-profile."+platform.name+".")||
         c.id==="runtime."+platform.name+".cleanup"||
         c.id==="runtime."+platform.name+".shutdown"
       )) check.evidence=evidence.id;
