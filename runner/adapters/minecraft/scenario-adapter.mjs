@@ -2,10 +2,19 @@ import { setTimeout as delay } from "node:timers/promises";
 import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
+function actorUsername(id) {
+  return "Q"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,15);
+}
+function bridgeValue(response,marker,username) {
+  const lines=String(response||"").split(/\r?\n/);
+  const line=lines.find(value=>value.includes("MSQA|"+marker+"|"+username+"|"));
+  if(!line) throw new Error("Bukkit QA bridge did not return "+marker+" for "+username+": "+String(response));
+  return line.trim().split("|").slice(3).join("|");
+}
 
 export function createMinecraftScenarioAdapter({server,actors,manifest}) {
   const profiles=new Map((manifest?.execution?.actors||[]).map(profile=>[profile.id,profile]));
-  const actor=(id)=>{
+  const actor=id=>{
     if(id==="console") return server;
     const value=actors.get(id);
     if(!value) throw new Error("Unknown scenario actor: "+id);
@@ -46,25 +55,38 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
         const policyId=[actorId,...args].join(":");
         const policy=(manifest?.messagePolicies||[]).find(x=>x.id===policyId);
         if(!policy) throw new Error("Unknown message policy: "+policyId);
-        const events=[];
         const scopeProfile=profiles.get(policy.scopeActor);
+        let scopeWorld=null;
+        if(policy.visibility==="public-world") {
+          if(!scopeProfile) throw new Error(policy.id+" scopeActor does not exist.");
+          const response=await server.command("msqa world "+actorUsername(scopeProfile.id));
+          scopeWorld=bridgeValue(response,"WORLD",actorUsername(scopeProfile.id));
+        }
+
+        const events=[];
         for(const [id,client] of actors) {
           const profile=profiles.get(id);
           if(!profile) continue;
           const start=baseline?.starts.get(id)??0;
-          for(const item of client.snapshot().filter(e=>e.sequence>start)) {
-            let recipientRole=profile.role;
-            if(policy.visibility==="public-global") recipientRole="online-player";
-            else if(policy.visibility==="public-world")
-              throw new Error(policy.id+" is blocked: no live Bukkit world-state adapter is installed.");
-            else if(policy.visibility==="public-permission")
-              throw new Error(policy.id+" is blocked: no live Bukkit permission adapter is installed.");
-            events.push({...item,recipientId:id,recipientRole});
+          let recipientRole=profile.role;
+          if(policy.visibility==="public-global") recipientRole="online-player";
+          else if(policy.visibility==="public-world") {
+            const response=await server.command("msqa world "+actorUsername(id));
+            const actualWorld=bridgeValue(response,"WORLD",actorUsername(id));
+            recipientRole=actualWorld===scopeWorld?"same-world":"other-world";
+          } else if(policy.visibility==="public-permission") {
+            const response=await server.command("msqa check "+actorUsername(id)+" "+policy.permission);
+            const granted=bridgeValue(response,"CHECK",actorUsername(id)).split("|").at(-1).toLowerCase();
+            if(granted!=="true"&&granted!=="false") throw new Error("Invalid permission bridge response for "+id+": "+granted);
+            recipientRole=granted==="true"?"permission-holder":"bystander";
           }
+          for(const item of client.snapshot().filter(e=>e.sequence>start))
+            events.push({...item,recipientId:id,recipientRole});
         }
         const startLog=baseline?.consoleStart||"";
         const freshLog=String(server.logText||"").slice(startLog.length);
-        for(const line of freshLog.split(/\r?\n/)) if(line) events.push({recipientId:"server-console",recipientRole:"console",channel:"console",text:line});
+        for(const line of freshLog.split(/\r?\n/)) if(line)
+          events.push({recipientId:"server-console",recipientRole:"console",channel:"console",text:line});
         return evaluateMessageDelivery(policy,events);
       }
       if(kind==="message-received"||kind==="message-not-received") {
