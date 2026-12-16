@@ -5,6 +5,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.WorldType;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -52,6 +54,37 @@ public final class PermissionBridgePlugin extends JavaPlugin {
         }
 
         switch (operation) {
+            case "createworld" -> {
+                if (args.length != 2 || !args[1].matches("[A-Za-z0-9_-]{1,32}")) {
+                    sender.sendMessage("MSQA|ERROR|INVALID_WORLD_NAME");
+                    return true;
+                }
+                World existing = Bukkit.getWorld(args[1]);
+                World world = existing != null ? existing : Bukkit.createWorld(
+                    new WorldCreator(args[1]).environment(World.Environment.NORMAL)
+                        .type(WorldType.FLAT).generateStructures(false).seed(0x4d534151L));
+                if (world == null) {
+                    sender.sendMessage("MSQA|ERROR|WORLD_CREATE_FAILED|" + args[1]);
+                    return true;
+                }
+                sender.sendMessage("MSQA|WORLD_CREATED|" + world.getName());
+                return true;
+            }
+            case "teleportworld" -> {
+                if (args.length != 3 || !args[2].matches("[A-Za-z0-9_-]{1,32}")) {
+                    sender.sendMessage("MSQA|ERROR|INVALID_WORLD_ARGUMENTS");
+                    return true;
+                }
+                World world = Bukkit.getWorld(args[2]);
+                if (world == null) {
+                    sender.sendMessage("MSQA|ERROR|WORLD_NOT_FOUND|" + args[2]);
+                    return true;
+                }
+                boolean success = player.teleport(world.getSpawnLocation());
+                sender.sendMessage("MSQA|TELEPORTED|" + player.getName() + "|" +
+                    world.getName() + "|" + success);
+                return true;
+            }
             case "perm" -> {
                 if (args.length != 4 || !args[2].matches("[A-Za-z0-9._:-]{1,128}") ||
                     !(args[3].equalsIgnoreCase("true") || args[3].equalsIgnoreCase("false"))) {
