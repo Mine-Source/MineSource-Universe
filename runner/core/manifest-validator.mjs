@@ -46,6 +46,8 @@ export function inspectManifest(manifest) {
     messageIds.add(policy.id);
     need(typeof policy.contentPattern==="string"&&policy.contentPattern.length>0&&policy.contentPattern.length<=200,
       policy.id+" requires a literal content selector of 1-200 characters");
+    need(Array.isArray(policy.channels)&&policy.channels.length>0,
+      policy.id+" must declare every expected delivery channel.");
     const allow=new Set(policy.allowedRecipients||[]);
     for(const role of policy.forbiddenRecipients||[]) need(!allow.has(role),policy.id+" both allows and forbids "+role);
     for(const role of policy.requiredRecipients||[]) need(allow.has(role),policy.id+" requires but does not allow "+role);
