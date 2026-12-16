@@ -227,7 +227,10 @@
       "required": [
         "actors",
         "timeouts",
-        "scenarioPolicy"
+        "scenarioPolicy",
+        "permissionBridgeJarPath",
+        "permissionBridgeSha256",
+        "permissionBridgeApiVersion"
       ],
       "properties": {
         "actors": {
@@ -350,14 +353,6 @@
           "type": "string",
           "minLength": 1
         },
-        "required": [
-          "actors",
-          "timeouts",
-          "scenarioPolicy",
-          "permissionBridgeJarPath",
-          "permissionBridgeSha256",
-          "permissionBridgeApiVersion"
-        ],
         "supportPlugins": {
           "type": "array",
           "items": {
