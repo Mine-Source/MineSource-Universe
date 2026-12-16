@@ -230,7 +230,8 @@
         "scenarioPolicy",
         "permissionBridgeJarPath",
         "permissionBridgeSha256",
-        "permissionBridgeApiVersion"
+        "permissionBridgeApiVersion",
+        "clientVersion"
       ],
       "properties": {
         "actors": {
@@ -339,7 +340,8 @@
           }
         },
         "clientVersion": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "permissionBridgeJarPath": {
           "type": "string",
