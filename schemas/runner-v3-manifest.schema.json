@@ -266,6 +266,15 @@
               },
               "world": {
                 "type": "string"
+              },
+              "deniedPermissions": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
               }
             }
           }
@@ -324,7 +333,27 @@
         },
         "clientVersion": {
           "type": "string"
-        }
+        },
+        "permissionBridgeJarPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permissionBridgeSha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "permissionBridgeApiVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": [
+          "actors",
+          "timeouts",
+          "scenarioPolicy",
+          "permissionBridgeJarPath",
+          "permissionBridgeSha256",
+          "permissionBridgeApiVersion"
+        ]
       }
     },
     "messagePolicies": {
@@ -769,6 +798,26 @@
               "unknown"
             ]
           }
+        },
+        "minimumSameWorldRecipients": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "minimumOtherWorldRecipients": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "minimumPermissionHolders": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "minimumBystanders": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
         }
       }
     },
