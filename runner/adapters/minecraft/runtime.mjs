@@ -137,6 +137,13 @@ export function validateRuntimeManifest(manifest) {
 
   if(typeof execution.clientVersion!=="string"||!execution.clientVersion.trim()) errors.push("A pinned synthetic clientVersion is required.");
 
+  const worldProfiles=profiles.filter(profile=>profile.role!=="console");
+  for(const profile of worldProfiles) {
+    const worldName=profile.world||"world";
+    if(!/^[A-Za-z0-9_-]{1,32}$/.test(worldName))
+      errors.push("Invalid synthetic world name for actor "+profile.id+": "+worldName);
+  }
+
   const scenarios=manifest.scenarios||[];
   const scenarioIds=new Set();
   for(const scenario of scenarios) {
@@ -240,7 +247,24 @@ export async function runMinecraftMatrix(manifest, options={}) {
         actors.set(profile.id,client);
       }
 
-      for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
+      const playerProfiles=manifest.execution.actors.filter(a=>a.role!=="console");
+      const worldNames=[...new Set(playerProfiles.map(profile=>profile.world||"world"))];
+      for(const worldName of worldNames) {
+        if(!/^[A-Za-z0-9_-]{1,32}$/.test(worldName))
+          throw new Error("Unsafe synthetic world name: "+worldName);
+        const created=String(await server.command("msqa createworld "+worldName));
+        if(!created.includes("MSQA|WORLD_CREATED|"+worldName))
+          throw new Error("Failed to create isolated fixture world "+worldName+": "+created);
+      }
+      for(const profile of playerProfiles) {
+        const username=idForActor(profile.id);
+        const worldName=profile.world||"world";
+        const moved=String(await server.command("msqa teleportworld "+username+" "+worldName));
+        if(!moved.includes("MSQA|TELEPORTED|"+username+"|"+worldName+"|true"))
+          throw new Error("Failed to place synthetic actor "+profile.id+" in "+worldName+": "+moved);
+      }
+
+      for(const profile of playerProfiles) {
         const username=idForActor(profile.id);
         await server.command((profile.operator===true?"op ":"deop ")+username);
         for(const permission of profile.permissions||[]) {
