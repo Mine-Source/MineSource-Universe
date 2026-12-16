@@ -30,6 +30,15 @@ const reportSchema = readJson("schemas/assurance-report.schema.json");
 const runnerSchema = readJson("schemas/runner-v2-manifest.schema.json");
 if (schema.$schema !== "https://json-schema.org/draft/2020-12/schema") errors.push("Unexpected JSON Schema dialect");
 if (!schema.$defs?.inventoryItemArray) errors.push("Schema must define inventoryItemArray");
+const platformSchema = schema.properties?.plugin?.properties?.platforms;
+for (const required of ["Paper", "Spigot"]) {
+  if (!platformSchema?.allOf?.some(rule => rule.contains?.const === required)) {
+    errors.push(`Manifest schema must require platform ${required}`);
+  }
+  if (!template.plugin?.platforms?.includes(required)) {
+    errors.push(`Production assurance template must include platform ${required}`);
+  }
+}
 if (runnerSchema.$schema !== schema.$schema || runnerSchema.properties?.runnerContract?.const !== 2 || !runnerSchema.$defs?.scenario) errors.push("Runner v2 compatibility schema is incomplete or uses a different dialect");
 if (reportSchema.$schema !== schema.$schema || !reportSchema.required?.includes("subject") || !reportSchema.required?.includes("evidence")) errors.push("Assurance report schema is incomplete or uses a different dialect");
 const template = readJson("templates/production-assurance.json");
