@@ -64,11 +64,15 @@ export function inspectManifest(manifest) {
       need(allow.has("same-world")&&(policy.forbiddenRecipients||[]).includes("other-world"),
         policy.id+" public-world must allow same-world and forbid other-world");
       need(Boolean(policy.scopeActor),policy.id+" public-world must define scopeActor");
+      need(Number(policy.minimumSameWorldRecipients)>=1&&Number(policy.minimumOtherWorldRecipients)>=1,
+        policy.id+" public-world must assert both same-world and other-world audiences");
     }
     if(policy.visibility==="public-permission") {
       need(allow.has("permission-holder")&&(policy.forbiddenRecipients||[]).includes("bystander"),
         policy.id+" public-permission must allow permission-holder and forbid bystanders");
       need(Boolean(policy.permission),policy.id+" public-permission must define a permission node");
+      need(Number(policy.minimumPermissionHolders)>=1&&Number(policy.minimumBystanders)>=1,
+        policy.id+" public-permission must assert permission-holder and bystander audiences");
     }
     if(policy.sensitive===true) need(policy.consoleMayReceiveRedactedAudit!==undefined,
       policy.id+" sensitive policy must explicitly decide redacted console audit");
@@ -93,6 +97,9 @@ export function inspectManifest(manifest) {
   for(const c of controls) need(covered.has(c),"Poka-Yoke dimension has no linked scenario coverage: "+c);
   need(manifest.pokaYoke?.negativeCasePolicy==="fail-closed","Poka-Yoke policy must fail closed");
 
+  need(Boolean(manifest.execution?.permissionBridgeJarPath),"A test-only Bukkit permission bridge JAR path is required.");
+  need(/^[a-f0-9]{64}$/i.test(String(manifest.execution?.permissionBridgeSha256||"")),"The Bukkit permission bridge JAR must be SHA-256 pinned.");
+  need(Boolean(manifest.execution?.permissionBridgeApiVersion),"The Bukkit permission bridge API version must be pinned.");
   const actors=manifest.execution?.actors||[];
   const actorRoles=new Set(actors.map(a=>a.role));
   for(const role of ["console","admin","issuer","target","bystander","player"])
