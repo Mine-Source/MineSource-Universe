@@ -314,6 +314,11 @@ export function validateRuntimeManifest(manifest) {
     if(!Array.isArray(scenario.assertions)||scenario.assertions.length===0) errors.push(scenario.id+" has no assertions");
     if(scenario.stateChanges===true&&(!Array.isArray(scenario.cleanup)||scenario.cleanup.length===0))
       errors.push(scenario.id+" changes state but has no cleanup");
+    if(scenario.required!==false&&Array.isArray(scenario.platforms)&&
+      !scenario.platforms.some(name=>name==="Paper"||name==="Spigot"))
+      errors.push(scenario.id+" is required but is not assigned to Paper or Spigot runtime.");
+    if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
+      errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
       if(!["console-command","player-command","player-chat","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
@@ -361,6 +366,10 @@ export function validateRuntimeManifest(manifest) {
       if(!scenario) errors.push(policy.id+" references unknown scenario "+id);
       else if(!(scenario.assertions||[]).includes("message-policy:"+policy.id))
         errors.push(policy.id+" is not asserted by scenario "+id);
+      else if(scenario.required===false)
+        errors.push(policy.id+" message-routing scenario "+id+" must be required.");
+      else if(Array.isArray(scenario.platforms)&&!["Paper","Spigot"].every(name=>scenario.platforms.includes(name)))
+        errors.push(policy.id+" routing scenario "+id+" must run on both Paper and Spigot.");
     }
   }
   return errors;
