@@ -26,3 +26,13 @@ El runner Minecraft que se está probando actualmente vive todavía en la rama d
 7. Debe mantener compatibilidad hacia atrás o publicar una nueva versión del contrato.
 
 No se debe etiquetar una versión estable del runner hasta cumplir estos requisitos.
+
+
+## Contratos de manifiesto
+
+Existen dos contratos distintos y no deben mezclarse:
+
+- `schemas/runner-v2-manifest.schema.json` valida el manifiesto heredado que consume el ejecutor Paper/Mineflayer (`runnerContract: 2`). Es el contrato usado por los manifiestos actuales de los ocho plugins.
+- `schemas/production-assurance.schema.json` define el manifiesto normalizado de Universe para la siguiente generación de orquestación. No es compatible automáticamente con el ejecutor heredado ni debe usarse para validar sus archivos.
+
+La migración debe hacerse mediante un adaptador versionado y pruebas de equivalencia. No se deben renombrar campos ni cambiar de schema en los repositorios de plugins hasta que el ejecutor central lea ambos formatos y el CI haya validado la matriz completa.
