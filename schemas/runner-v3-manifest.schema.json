@@ -133,6 +133,10 @@
           "serverJarSha256": {
             "type": "string",
             "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "javaExecutable": {
+            "type": "string",
+            "minLength": 1
           }
         }
       },
@@ -353,7 +357,39 @@
           "permissionBridgeJarPath",
           "permissionBridgeSha256",
           "permissionBridgeApiVersion"
-        ]
+        ],
+        "supportPlugins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "jarPath",
+              "sha256"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "jarPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     },
     "messagePolicies": {
