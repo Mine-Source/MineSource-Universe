@@ -4,7 +4,7 @@ import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
 function actorUsername(id) {
-  return "Q"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,15);
+  return "MSQ"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,13);
 }
 function bridgeValue(response,marker,username) {
   const lines=String(response||"").split(/\r?\n/);
