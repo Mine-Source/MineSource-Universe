@@ -120,7 +120,7 @@ export function inspectManifest(manifest) {
   for(const a of actors) {
     need(Boolean(a.id)&&!actorIds.has(a.id),"Actor IDs must be present and unique: "+a.id);
     actorIds.add(a.id);
-    const username="Q"+String(a.id||"").replace(/[^a-z0-9]/gi,"").slice(0,15);
+    const username="MSQ"+String(a.id||"").replace(/[^a-z0-9]/gi,"").slice(0,13);
     need(!actorNames.has(username),"Actor IDs collide after Minecraft username normalization: "+a.id);
     actorNames.add(username);
   }
