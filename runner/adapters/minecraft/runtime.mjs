@@ -196,6 +196,10 @@ export function validateRuntimeManifest(manifest) {
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
       if(step.actor!=="console"&&!actorIds.has(step.actor))
         errors.push(scenario.id+" references unknown actor "+step.actor);
+      if(step.action==="console-command"&&step.actor!=="console")
+        errors.push(scenario.id+" console-command must use the console actor.");
+      if(["player-command","player-chat","click-slot","close-window","disconnect","reconnect"].includes(step.action)&&step.actor==="console")
+        errors.push(scenario.id+" "+step.action+" requires a player actor.");
     }
     for(const assertion of scenario.assertions||[]) if(String(assertion).startsWith("message-policy:")) {
       const id=String(assertion).slice("message-policy:".length);
