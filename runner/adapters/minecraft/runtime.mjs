@@ -13,108 +13,194 @@ function resolvePluginArtifact(manifest, cliPath) {
   if(!fs.existsSync(absolute)||!fs.statSync(absolute).isFile()) throw new Error("Plugin artifact not found: "+absolute);
   return absolute;
 }
-function idForActor(id) { return "Q"+String(id).replace(/[^a-z0-9]/gi,"").slice(0,15); }
+
+function idForActor(id) {
+  const normalized="Q"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,15);
+  return normalized;
+}
+
 function writeJunit(report,file) {
+  const escapeXml=value=>String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"
+  }[c]));
   const cases=report.checks.map(check=>{
-    const title=String(check.id).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
+    const title=escapeXml(check.id);
     return check.status==="passed"
       ? '<testcase classname="MineSource.Assurance" name="'+title+'"/>'
-      : '<testcase classname="MineSource.Assurance" name="'+title+'"><failure message="'+check.status+'">'+
-        String(check.details||check.status).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+
-        '</failure></testcase>';
+      : '<testcase classname="MineSource.Assurance" name="'+title+'"><failure message="'+escapeXml(check.status)+'">'+
+        escapeXml(check.details||check.status)+'</failure></testcase>';
   }).join("");
+  const failures=report.checks.filter(c=>c.status==="failed"||c.status==="blocked").length;
+  const skipped=report.checks.filter(c=>c.status==="skipped").length;
   fs.writeFileSync(file,'<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="MineSource Production Assurance" tests="'+report.checks.length+
-    '" failures="'+report.checks.filter(c=>c.status!=="passed").length+'" skipped="'+report.checks.filter(c=>c.status==="skipped").length+'">'+cases+'</testsuite>\n');
+    '" failures="'+failures+'" skipped="'+skipped+'">'+cases+'</testsuite>\n');
 }
+
 export function validateRuntimeManifest(manifest) {
   const errors=[];
-  const requiredPlatforms=["Paper","Spigot"];
-  for(const name of requiredPlatforms) {
-    const p=(manifest.platforms||[]).find(x=>x.name===name&&x.required===true);
+  const platforms=manifest.platforms||[];
+  for(const name of ["Paper","Spigot"]) {
+    const p=platforms.find(x=>x.name===name&&x.required===true);
     if(!p) errors.push("Required platform config missing: "+name);
     else {
       if(!p.serverJarPath) errors.push(name+" serverJarPath is required for ephemeral runtime");
       if(!/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||""))) errors.push(name+" requires a pinned serverJarSha256");
+      if(!p.minecraftVersion||!p.serverVersion) errors.push(name+" Minecraft and server versions must be pinned");
     }
   }
+
   const profiles=manifest.execution?.actors||[];
   const roles=new Set(profiles.map(a=>a.role));
-  for(const role of ["console","admin","issuer","target","bystander","player"]) if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
+  for(const role of ["console","admin","issuer","target","bystander","player"])
+    if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
+
   const actorIds=new Set();
-  for(const profile of profiles) { if(!profile.id||actorIds.has(profile.id)) errors.push("Actor IDs must be present and unique: "+profile.id); actorIds.add(profile.id); }
   const usernames=new Set();
   for(const profile of profiles) {
+    if(!profile.id||actorIds.has(profile.id)) errors.push("Actor IDs must be present and unique: "+profile.id);
+    actorIds.add(profile.id);
     const username=idForActor(profile.id);
     if(usernames.has(username)) errors.push("Synthetic player usernames collide after normalization: "+username);
     usernames.add(username);
   }
-  if(!manifest.execution?.timeouts) errors.push("Runtime timeouts are required.");
-  if(!(manifest.scenarios||[]).some(s=>s.required!==false)) errors.push("At least one required scenario is required for runtime execution.");
-  for(const policy of manifest.messagePolicies||[]) if(policy.visibility==="public-global"&&Number(policy.minimumRecipients)<3)
-    errors.push(policy.id+" must require at least three online synthetic recipients.");
-  for(const scenario of manifest.scenarios||[]) for(const assertion of scenario.assertions||[]) if(String(assertion).startsWith("message-policy:")) { const id=String(assertion).slice("message-policy:".length); if(!(manifest.messagePolicies||[]).some(p=>p.id===id)) errors.push(scenario.id+" references unknown message policy "+id); }
+
+  const timeouts=manifest.execution?.timeouts;
+  if(!timeouts) errors.push("Runtime timeouts are required.");
+  else {
+    for(const key of ["startupSeconds","stepSeconds","scenarioSeconds","shutdownSeconds"])
+      if(!Number.isInteger(timeouts[key])||timeouts[key]<1) errors.push("Invalid runtime timeout: "+key);
+  }
+
+  const scenarios=manifest.scenarios||[];
+  const scenarioIds=new Set();
+  for(const scenario of scenarios) {
+    if(!scenario.id||scenarioIds.has(scenario.id)) errors.push("Scenario IDs must be present and unique: "+scenario.id);
+    scenarioIds.add(scenario.id);
+    if(!Array.isArray(scenario.steps)||scenario.steps.length===0) errors.push(scenario.id+" has no executable steps");
+    if(!Array.isArray(scenario.assertions)||scenario.assertions.length===0) errors.push(scenario.id+" has no assertions");
+    if(scenario.stateChanges===true&&(!Array.isArray(scenario.cleanup)||scenario.cleanup.length===0))
+      errors.push(scenario.id+" changes state but has no cleanup");
+    for(const step of scenario.steps||[]) {
+      if(!["console-command","player-command","player-chat","click-slot","wait","disconnect","reconnect"].includes(step.action))
+        errors.push(scenario.id+" has unsupported runtime action "+step.action);
+      if(step.actor!=="console"&&!actorIds.has(step.actor))
+        errors.push(scenario.id+" references unknown actor "+step.actor);
+    }
+    for(const assertion of scenario.assertions||[]) if(String(assertion).startsWith("message-policy:")) {
+      const id=String(assertion).slice("message-policy:".length);
+      if(!(manifest.messagePolicies||[]).some(p=>p.id===id)) errors.push(scenario.id+" references unknown message policy "+id);
+    }
+  }
+  if(!scenarios.some(s=>s.required!==false)) errors.push("At least one required scenario is required for runtime execution.");
+
+  for(const policy of manifest.messagePolicies||[]) {
+    if(policy.visibility==="public-global"&&Number(policy.minimumRecipients)<3)
+      errors.push(policy.id+" must require at least three online synthetic recipients.");
+    if(!Array.isArray(policy.tests)||policy.tests.length===0) errors.push(policy.id+" must link at least one executable message policy scenario.");
+    for(const id of policy.tests||[]) {
+      const scenario=scenarios.find(s=>s.id===id);
+      if(!scenario) errors.push(policy.id+" references unknown scenario "+id);
+      else if(!(scenario.assertions||[]).includes("message-policy:"+policy.id))
+        errors.push(policy.id+" is not asserted by scenario "+id);
+    }
+  }
   return errors;
 }
 
 export async function runMinecraftMatrix(manifest, options={}) {
   const runtimeErrors=validateRuntimeManifest(manifest);
   if(runtimeErrors.length) throw new Error("Runtime manifest rejected:\n- "+runtimeErrors.join("\n- "));
+
   const pluginJar=resolvePluginArtifact(manifest,options.pluginJar);
   const pluginHash=fileSha256(pluginJar);
   const outputDir=path.resolve(options.outputDir||"production-assurance");
   fs.mkdirSync(outputDir,{recursive:true});
-  const report=createReport({plugin:manifest.plugin,artifactSha256:pluginHash,repository:manifest.plugin.repository,commit:options.commit||process.env.GITHUB_SHA||"local"},
-    {contract:3,version:options.runnerVersion||"0.1.0"});
+  const report=createReport(
+    {plugin:manifest.plugin,artifactSha256:pluginHash,repository:manifest.plugin.repository,
+      commit:options.commit||process.env.GITHUB_SHA||"local"},
+    {contract:3,version:options.runnerVersion||"0.1.0"}
+  );
   const requiredEvidence=["serverLogs","junit","metrics","artifact"];
   if(manifest.evidence?.clientLogs===true) requiredEvidence.push("clientLogs");
   if(manifest.evidence?.jfr===true) requiredEvidence.push("jfr");
   const metrics=[];
   let scenarioFailure=false;
 
-  for(const platform of manifest.platforms.filter(p=>p.required===true&&["Paper","Spigot"].includes(p.name))) {
+  const matrix=manifest.platforms.filter(p=>p.required===true&&["Paper","Spigot"].includes(p.name));
+  for(const platform of matrix) {
     const server=new EphemeralMinecraftServer({
-      platform:platform.name,serverJar:path.resolve(platform.serverJarPath),serverJarSha256:platform.serverJarSha256,
-      pluginJar,pluginName:manifest.plugin.name,startupTimeoutSeconds:manifest.execution.timeouts.startupSeconds
+      platform:platform.name,
+      serverJar:path.resolve(platform.serverJarPath),
+      serverJarSha256:platform.serverJarSha256,
+      pluginJar,
+      pluginName:manifest.plugin.name,
+      startupTimeoutSeconds:manifest.execution.timeouts.startupSeconds
     });
     const actors=new Map();
-    let logEvidenceId=null;
     const platformStart=Date.now();
+    let runtimeStarted=false;
+
     try {
       const meta=await server.start();
+      runtimeStarted=true;
+
       const admin=manifest.execution.actors.find(a=>a.role==="admin"||a.operator===true);
       if(admin) await server.command("op "+idForActor(admin.id));
+
       for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
-        const client=new SyntheticMinecraftClient({port:meta.port,username:idForActor(profile.id),role:profile.role,version:manifest.execution.clientVersion||false});
+        const client=new SyntheticMinecraftClient({
+          port:meta.port,
+          username:idForActor(profile.id),
+          role:profile.role,
+          version:manifest.execution.clientVersion||false
+        });
         await client.connect(manifest.execution.timeouts.startupSeconds*1000);
         actors.set(profile.id,client);
       }
+
       const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
       addCheck(report,{id:"runtime."+platform.name+".startup",status:"passed",evidence:"pending"});
+
       for(const scenario of manifest.scenarios.filter(s=>!s.platforms||s.platforms.includes(platform.name))) {
         const scenarioStarted=Date.now();
-        const result=await executeScenario(scenario,adapter,{platform,actors,server,manifest,afterScenario:options.afterScenario},{
+        const result=await executeScenario(scenario,adapter,{platform,actors,server,manifest},{
           stepTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           cleanupTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           failOnScenarioFailure:true
         });
         if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
-        metrics.push({platform:platform.name,scenario:scenario.id,durationMs:Date.now()-scenarioStarted,status:result.status});
-        // Scenario evidence is linked after the server log has been copied.
-        report.checks.push({id:"scenario."+platform.name+"."+scenario.id,status:result.status==="passed"?"passed":"failed",
-          required:scenario.required!==false,evidence:"pending",details:result.errors.join("; ")});
+        metrics.push({
+          platform:platform.name,
+          scenario:scenario.id,
+          durationMs:Date.now()-scenarioStarted,
+          status:result.status
+        });
+        report.checks.push({
+          id:"scenario."+platform.name+"."+scenario.id,
+          status:result.status==="passed"?"passed":"failed",
+          required:scenario.required!==false,
+          evidence:"pending",
+          details:(result.errors||[]).join("; ")
+        });
       }
     } catch(error) {
       scenarioFailure=true;
-      report.checks.push({id:"runtime."+platform.name+".startup",status:"failed",required:true,evidence:"pending",details:String(error?.stack||error)});
+      report.checks.push({
+        id:"runtime."+platform.name+".startup",
+        status:"failed",required:true,evidence:"pending",
+        details:String(error?.stack||error)
+      });
     } finally {
-      try {
-        for(const client of actors.values()) await client.disconnect("QA platform teardown");
-      } catch {}
-      try { await server.stop(); } catch {}
+      for(const client of actors.values()) {
+        try { await client.disconnect("QA platform teardown"); } catch {}
+      }
+      try { await server.stop(manifest.execution.timeouts.shutdownSeconds*1000); } catch {}
+
       const suffix=platform.name.toLowerCase();
       const logOutput=path.join(outputDir,suffix+"-server.log");
       if(server.logFile&&fs.existsSync(server.logFile)) fs.copyFileSync(server.logFile,logOutput);
       else fs.writeFileSync(logOutput,server.logText||"No server log was created.\n");
+
       if(server.directory) {
         const jfr=path.join(server.directory,"server.jfr");
         if(fs.existsSync(jfr)) {
@@ -123,31 +209,51 @@ export async function runMinecraftMatrix(manifest, options={}) {
           recordFileEvidence(report,"jfr-"+suffix,"jfr",jfrOutput);
         }
       }
+
       const clientOutput=path.join(outputDir,suffix+"-client-events.json");
       const clientEvents=Object.fromEntries([...actors].map(([id,client])=>[id,client.snapshot()]));
-      fs.writeFileSync(clientOutput,JSON.stringify(clientEvents,null,2)+"\\n");
+      fs.writeFileSync(clientOutput,JSON.stringify(clientEvents,null,2)+"\n");
       recordFileEvidence(report,"client-logs-"+suffix,"clientLogs",clientOutput);
-      try { await server.cleanup(); } catch {}
-      const evidence=recordFileEvidence(report,"log-"+suffix,"serverLogs",logOutput);
-      logEvidenceId=evidence.id;
-      for(const check of report.checks.filter(c=>c.id==="runtime."+platform.name+".startup"||c.id.startsWith("scenario."+platform.name+".")||c.id.startsWith("message-policy."+platform.name+"."))) {
-        check.evidence=logEvidenceId;
+
+      try { await server.cleanup(); } catch(error) {
+        scenarioFailure=true;
+        report.checks.push({
+          id:"runtime."+platform.name+".cleanup",
+          status:"failed",required:true,evidence:"pending",
+          details:"Sandbox cleanup failed: "+String(error?.stack||error)
+        });
       }
+
+      const evidence=recordFileEvidence(report,"log-"+suffix,"serverLogs",logOutput);
+      for(const check of report.checks.filter(c=>
+        c.id==="runtime."+platform.name+".startup"||
+        c.id.startsWith("scenario."+platform.name+".")||
+        c.id==="runtime."+platform.name+".cleanup"
+      )) check.evidence=evidence.id;
+
+      metrics.push({
+        platform:platform.name,
+        startupCompleted:runtimeStarted,
+        totalRuntimeMs:Date.now()-platformStart,
+        pluginSha256:pluginHash
+      });
     }
-    metrics.push({platform:platform.name,totalRuntimeMs:Date.now()-platformStart,pluginSha256:pluginHash});
   }
 
   const metricsFile=path.join(outputDir,"metrics.json");
   fs.writeFileSync(metricsFile,JSON.stringify(metrics,null,2)+"\n");
   recordFileEvidence(report,"metrics-json","metrics",metricsFile);
   recordFileEvidence(report,"plugin-jar","artifact",pluginJar);
+
   const junitFile=path.join(outputDir,"junit.xml");
   writeJunit(report,junitFile);
   recordFileEvidence(report,"junit-xml","junit",junitFile);
+
   finalizeReport(report,requiredEvidence);
   const reportFile=path.join(outputDir,"production-assurance-report.json");
   fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+"\n");
-  if(report.status!=="PASSED"||scenarioFailure) throw Object.assign(new Error("Minecraft matrix did not pass; see "+reportFile),{report});
+  if(report.status!=="PASSED"||scenarioFailure)
+    throw Object.assign(new Error("Minecraft matrix did not pass; see "+reportFile),{report});
   return report;
 }
 
