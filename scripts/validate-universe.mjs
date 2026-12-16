@@ -18,6 +18,11 @@ for (const plugin of catalog.plugins || []) {
   if (plugin.repository) repos.add(plugin.repository);
   if (!plugin.assuranceManifest) errors.push(`${plugin.id}: assuranceManifest is required`);
   if (!Array.isArray(plugin.platforms) || plugin.platforms.length === 0) errors.push(`${plugin.id}: platforms must be declared`);
+  if (Array.isArray(plugin.platforms)) {
+    for (const required of ["Paper", "Spigot"]) {
+      if (!plugin.platforms.includes(required)) errors.push(`${plugin.id}: required platform ${required} is missing`);
+    }
+  }
 }
 
 const schema = readJson("schemas/production-assurance.schema.json");
