@@ -609,7 +609,8 @@
           "required": [
             "maxMsptDeltaP95",
             "maxHeapDeltaMb",
-            "maxTaskLeakCount"
+            "maxTaskLeakCount",
+            "maxTickIntervalDeltaP95Ms"
           ],
           "properties": {
             "maxMsptDeltaP95": {
@@ -622,6 +623,10 @@
             },
             "maxTaskLeakCount": {
               "type": "integer",
+              "minimum": 0
+            },
+            "maxTickIntervalDeltaP95Ms": {
+              "type": "number",
               "minimum": 0
             }
           }
