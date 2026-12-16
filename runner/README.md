@@ -1,38 +1,48 @@
-# Runner de aseguramiento
+# MineSource Universal Production Assurance Runner
 
-Este directorio será el hogar del runner compartido y sus adaptadores.
+Este es el hogar permanente del simulador. Los plugins no alojan copias del motor ni mantienen runners divergentes: declaran manifiestos, escenarios y adaptadores pequeños; Universe mantiene contratos, motor, adaptadores y evidencia.
 
-## Estado
+## Estado real
 
-El runner Minecraft que se está probando actualmente vive todavía en la rama de trabajo de Source-Core. No se copia ni se convierte en dependencia común hasta corregir sus aserciones fallidas, separar la configuración por ejecución y validar el harness de extremo a extremo.
+Se incorpora el contrato v3, validación fail-closed, motor de escenarios con cleanup obligatorio, comprobación de política de mensajes y autopruebas. Esto es una base ejecutable, no todavía una certificación total. Los adaptadores completos Paper/Spigot, clientes, GUI, almacenamiento, proxy, caos y carga deben implementarse y validarse antes de declarar la infraestructura lista.
 
 ## Componentes previstos
 
-- `core/`: manifiesto, modelo de aserciones, ejecución de escenarios, captura de evidencia y limpieza.
-- `adapters/minecraft/`: arranque de servidores Paper/Spigot/Purpur/Velocity, RCON y clientes sintéticos.
-- `adapters/storage/`: SQLite, migraciones, concurrencia y recuperación.
-- `adapters/gui/`: inventario, clicks, navegación y validación de estado.
-- `reporters/`: JSON, JUnit XML, logs y artefactos con hashes.
-- `fixtures/`: datos temporales y escenarios reutilizables.
+- core/: validación, escenarios, aserciones, Poka-Yoke, mensajería y reportes.
+- adapters/minecraft/: servidores Paper/Spigot efímeros; Purpur adicional; proxy solo para Source-AnticheatVolt.
+- adapters/clients/: actores sintéticos, comandos, chat, inventarios, clicks, movimiento y desconexiones.
+- adapters/storage/: SQLite/JDBC, archivos, migraciones, concurrencia y recuperación.
+- adapters/gui/: árbol de menús, slots, variantes de click y fixtures por acción.
+- adapters/security/: fuzz/property tests, permisos, injection, replay, carreras y abuso limitado.
+- adapters/performance/: baseline, carga escalonada, JFR, spark, heap/GC, MSPT, tareas y colas.
+- reporters/: JSON, JUnit XML, logs, métricas, hashes, SBOM y procedencia.
+- fixtures/: mundos, actores, balances, arenas, providers y seeds deterministas.
 
-## Regla para promover código al runner común
+## Contratos
 
-1. Debe tener pruebas unitarias propias.
-2. Debe ejecutarse sobre un plugin de referencia y producir evidencia verificable.
-3. No debe tener puertos, nombres de plugins, rutas o credenciales hardcodeadas.
-4. Debe aislar cada ejecución y garantizar limpieza.
-5. Debe detectar aserciones fallidas sin falsos positivos y fallar si falta evidencia.
-6. Debe fijar dependencias y versión del servidor.
-7. Debe mantener compatibilidad hacia atrás o publicar una nueva versión del contrato.
+- runner-v2-manifest.schema.json mantiene compatibilidad con manifiestos antiguos.
+- production-assurance.schema.json define el manifiesto normalizado v1.
+- runner-v3-manifest.schema.json incorpora escenarios, mensajería explícita, seguridad y Poka-Yoke.
 
-No se debe etiquetar una versión estable del runner hasta cumplir estos requisitos.
+No renombrar ni migrar manifiestos masivamente. Se necesita un adaptador versionado, pruebas de equivalencia y piloto con plugins de dominios distintos.
 
+## Autopruebas y comandos
 
-## Contratos de manifiesto
+Desde la raíz del repo:
 
-Existen dos contratos distintos y no deben mezclarse:
+    node --test runner/tests/*.test.mjs
+    node runner/cli.mjs validate ruta/al/manifest.json
+    node runner/cli.mjs plan ruta/al/manifest.json
 
-- `schemas/runner-v2-manifest.schema.json` valida el manifiesto heredado que consume el ejecutor Paper/Mineflayer (`runnerContract: 2`). Es el contrato usado por los manifiestos actuales de los ocho plugins.
-- `schemas/production-assurance.schema.json` define el manifiesto normalizado de Universe para la siguiente generación de orquestación. No es compatible automáticamente con el ejecutor heredado ni debe usarse para validar sus archivos.
+## Reglas
 
-La migración debe hacerse mediante un adaptador versionado y pruebas de equivalencia. No se deben renombrar campos ni cambiar de schema en los repositorios de plugins hasta que el ejecutor central lea ambos formatos y el CI haya validado la matriz completa.
+1. Sin PASS con inventario incompleto, prueba ausente, skipped requerido, aserción vacía o evidencia faltante.
+2. Ningún click destructivo sin fixture aislado, pre/postcondiciones y cleanup.
+3. Cada ruta de mensajes declara receptores permitidos y prohibidos.
+4. Mensajes privados nunca llegan a terceros; contenido sensible a consola solo como auditoría redacted explícita.
+5. Pruebas ofensivas solo contra sandbox local efímero y datos sintéticos.
+6. El mismo JAR SHA-256 se prueba en Paper y Spigot.
+7. Cleanup/teardown fallido bloquea el resultado.
+8. Performance se mide contra baseline por plugin/feature, no con un límite universal arbitrario.
+9. Versiones del runner, schema, servidor y cliente se fijan por versión/SHA.
+10. No existe certificación “cero errores”; se informa evidencia, alcance y riesgo residual.
