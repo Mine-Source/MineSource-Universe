@@ -1,9 +1,12 @@
+import { inspectDomainCoverage } from "./domain-profiles.mjs";
 export function inspectManifest(manifest) {
   const errors=[];
   const need=(condition,message)=>{if(!condition) errors.push(message);};
   need(manifest.runnerContract===3,"runnerContract must be 3");
   need(manifest.schemaVersion===1,"schemaVersion must be 1");
-  need(Boolean(manifest.plugin?.id&&manifest.plugin?.repository),"plugin identity/repository is required");
+  need(Boolean(manifest.plugin?.id&&manifest.plugin?.repository&&manifest.plugin?.domain),"plugin identity, repository and domain are required");
+  const domainResult=inspectDomainCoverage(manifest);
+  errors.push(...domainResult.errors);
   const platforms=manifest.platforms||[];
   const requiredPlatforms=new Set(platforms.filter(p=>p.required).map(p=>p.name));
   for(const name of ["Paper","Spigot"]) need(requiredPlatforms.has(name),"Required runtime platform missing: "+name);
