@@ -5,7 +5,6 @@ import { SyntheticMinecraftClient } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
 import { executeScenario } from "../../core/scenario-engine.mjs";
 import { createReport, addCheck, recordFileEvidence, finalizeReport } from "../../core/report.mjs";
-import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 
 function resolvePluginArtifact(manifest, cliPath) {
   const candidate=cliPath||manifest.artifact?.path;
@@ -40,10 +39,19 @@ export function validateRuntimeManifest(manifest) {
   }
   const profiles=manifest.execution?.actors||[];
   const roles=new Set(profiles.map(a=>a.role));
-  for(const role of ["console","admin","issuer","target","bystander"]) if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
+  for(const role of ["console","admin","issuer","target","bystander","player"]) if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
   const actorIds=new Set();
   for(const profile of profiles) { if(!profile.id||actorIds.has(profile.id)) errors.push("Actor IDs must be present and unique: "+profile.id); actorIds.add(profile.id); }
+  const usernames=new Set();
+  for(const profile of profiles) {
+    const username=idForActor(profile.id);
+    if(usernames.has(username)) errors.push("Synthetic player usernames collide after normalization: "+username);
+    usernames.add(username);
+  }
   if(!manifest.execution?.timeouts) errors.push("Runtime timeouts are required.");
+  if(!(manifest.scenarios||[]).some(s=>s.required!==false)) errors.push("At least one required scenario is required for runtime execution.");
+  for(const policy of manifest.messagePolicies||[]) if(policy.visibility==="public-global"&&Number(policy.minimumRecipients)<3)
+    errors.push(policy.id+" must require at least three online synthetic recipients.");
   for(const scenario of manifest.scenarios||[]) for(const assertion of scenario.assertions||[]) if(String(assertion).startsWith("message-policy:")) { const id=String(assertion).slice("message-policy:".length); if(!(manifest.messagePolicies||[]).some(p=>p.id===id)) errors.push(scenario.id+" references unknown message policy "+id); }
   return errors;
 }
@@ -58,6 +66,8 @@ export async function runMinecraftMatrix(manifest, options={}) {
   const report=createReport({plugin:manifest.plugin,artifactSha256:pluginHash,repository:manifest.plugin.repository,commit:options.commit||process.env.GITHUB_SHA||"local"},
     {contract:3,version:options.runnerVersion||"0.1.0"});
   const requiredEvidence=["serverLogs","junit","metrics","artifact"];
+  if(manifest.evidence?.clientLogs===true) requiredEvidence.push("clientLogs");
+  if(manifest.evidence?.jfr===true) requiredEvidence.push("jfr");
   const metrics=[];
   let scenarioFailure=false;
 
@@ -87,7 +97,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
           cleanupTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           failOnScenarioFailure:true
         });
-        if(result.status!=="passed") scenarioFailure=true;
+        if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
         metrics.push({platform:platform.name,scenario:scenario.id,durationMs:Date.now()-scenarioStarted,status:result.status});
         // Scenario evidence is linked after the server log has been copied.
         report.checks.push({id:"scenario."+platform.name+"."+scenario.id,status:result.status==="passed"?"passed":"failed",
@@ -107,8 +117,16 @@ export async function runMinecraftMatrix(manifest, options={}) {
       else fs.writeFileSync(logOutput,server.logText||"No server log was created.\n");
       if(server.directory) {
         const jfr=path.join(server.directory,"server.jfr");
-        if(fs.existsSync(jfr)) fs.copyFileSync(jfr,path.join(outputDir,suffix+"-server.jfr"));
+        if(fs.existsSync(jfr)) {
+          const jfrOutput=path.join(outputDir,suffix+"-server.jfr");
+          fs.copyFileSync(jfr,jfrOutput);
+          recordFileEvidence(report,"jfr-"+suffix,"jfr",jfrOutput);
+        }
       }
+      const clientOutput=path.join(outputDir,suffix+"-client-events.json");
+      const clientEvents=Object.fromEntries([...actors].map(([id,client])=>[id,client.snapshot()]));
+      fs.writeFileSync(clientOutput,JSON.stringify(clientEvents,null,2)+"\\n");
+      recordFileEvidence(report,"client-logs-"+suffix,"clientLogs",clientOutput);
       try { await server.cleanup(); } catch {}
       const evidence=recordFileEvidence(report,"log-"+suffix,"serverLogs",logOutput);
       logEvidenceId=evidence.id;
