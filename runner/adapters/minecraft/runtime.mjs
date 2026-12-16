@@ -528,39 +528,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
             error:String(error?.message||error),status:"failed"});
         }
         if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
-      for(const profile of manifest.performance.loadProfiles||[]) {
-        const loadStarted=Date.now();
-        let loadResult;
-        let loadStatus="passed";
-        let loadDetails="";
-        try {
-          loadResult=await runSyntheticLoadProfile(profile,actors);
-          const afterLoad=await readBridgeMetrics(server,manifest.plugin.name);
-          const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,afterLoad,manifest.performance.budgets);
-          const taskDelta=afterLoad.pluginPendingTasks-baselineMetrics.pluginPendingTasks;
-          const heapDeltaMb=(afterLoad.heapUsedBytes-baselineMetrics.heapUsedBytes)/1048576;
-          if(!loadResult.passed) throw new Error("Load profile had "+loadResult.errors+" failed dispatches or no executed requests.");
-          if(!performanceResult.passed) throw new Error(performanceResult.error);
-          if(taskDelta>Number(manifest.performance.budgets.maxTaskLeakCount))
-            throw new Error("Load profile task growth "+taskDelta+" exceeds maxTaskLeakCount.");
-          if(heapDeltaMb>Number(manifest.performance.budgets.maxHeapDeltaMb))
-            throw new Error("Load profile heap growth "+heapDeltaMb.toFixed(2)+" MiB exceeds maxHeapDeltaMb.");
-          metrics.push({platform:platform.name,stage:"load-profile",...loadResult,taskDelta,heapDeltaMb,
-            tickMetric:performanceResult.metricName,tickP95DeltaMs:performanceResult.deltaMs,
-            metricSnapshot:afterLoad,status:"passed"});
-        } catch(error) {
-          loadStatus="failed";
-          loadDetails=String(error?.stack||error);
-          scenarioFailure=true;
-          metrics.push({platform:platform.name,stage:"load-profile",profile:profile.id,
-            durationMs:Date.now()-loadStarted,error:String(error?.message||error),status:"failed"});
-        }
-        report.checks.push({
-          id:"load-profile."+platform.name+"."+profile.id,
-          status:loadStatus,required:true,evidence:"pending",
-          details:loadDetails||JSON.stringify(loadResult)
-        });
-      }
+
 
         report.checks.push({
           id:"scenario."+platform.name+"."+scenario.id,
@@ -570,6 +538,40 @@ export async function runMinecraftMatrix(manifest, options={}) {
           details:(result.errors||[]).join("; ")
         });
       }
+    for(const profile of manifest.performance.loadProfiles||[]) {
+      const loadStarted=Date.now();
+      let loadResult;
+      let loadStatus="passed";
+      let loadDetails="";
+      try {
+        loadResult=await runSyntheticLoadProfile(profile,actors);
+        const afterLoad=await readBridgeMetrics(server,manifest.plugin.name);
+        const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,afterLoad,manifest.performance.budgets);
+        const taskDelta=afterLoad.pluginPendingTasks-baselineMetrics.pluginPendingTasks;
+        const heapDeltaMb=(afterLoad.heapUsedBytes-baselineMetrics.heapUsedBytes)/1048576;
+        if(!loadResult.passed) throw new Error("Load profile had "+loadResult.errors+" failed dispatches or no executed requests.");
+        if(!performanceResult.passed) throw new Error(performanceResult.error);
+        if(taskDelta>Number(manifest.performance.budgets.maxTaskLeakCount))
+          throw new Error("Load profile task growth "+taskDelta+" exceeds maxTaskLeakCount.");
+        if(heapDeltaMb>Number(manifest.performance.budgets.maxHeapDeltaMb))
+          throw new Error("Load profile heap growth "+heapDeltaMb.toFixed(2)+" MiB exceeds maxHeapDeltaMb.");
+        metrics.push({platform:platform.name,stage:"load-profile",...loadResult,taskDelta,heapDeltaMb,
+          tickMetric:performanceResult.metricName,tickP95DeltaMs:performanceResult.deltaMs,
+          metricSnapshot:afterLoad,status:"passed"});
+      } catch(error) {
+        loadStatus="failed";
+        loadDetails=String(error?.stack||error);
+        scenarioFailure=true;
+        metrics.push({platform:platform.name,stage:"load-profile",profile:profile.id,
+          durationMs:Date.now()-loadStarted,error:String(error?.message||error),status:"failed"});
+      }
+      report.checks.push({
+        id:"load-profile."+platform.name+"."+profile.id,
+        status:loadStatus,required:true,evidence:"pending",
+        details:loadDetails||JSON.stringify(loadResult)
+      });
+    }
+
     } catch(error) {
       scenarioFailure=true;
       const startupCheck=report.checks.find(check=>check.id==="runtime."+platform.name+".startup");
