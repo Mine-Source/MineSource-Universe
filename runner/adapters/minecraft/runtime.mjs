@@ -60,15 +60,21 @@ function writeJunit(report,file) {
     '" failures="'+failures+'" skipped="'+skipped+'">'+cases+'</testsuite>\n');
 }
 
+function escapeRegexLiteral(value) {
+  let escaped="";
+  for(const character of String(value)) {
+    if("\\^$.*+?()[]{}|".includes(character)) escaped+="\\";
+    escaped+=character;
+  }
+  return escaped;
+}
+
 function redactText(value,manifest) {
   let text=String(value??"");
   for(const policy of manifest.messagePolicies||[]) {
     const literal=String(policy.contentPattern||"");
     if(literal) {
-      const escaped=literal.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\  for(const policy of manifest.messagePolicies||[]) {
-    const literal=String(policy.contentPattern||"");
-    if(literal) text=text.split(literal).join("[REDACTED:"+String(policy.id)+"]");
-  }");
+      const escaped=escapeRegexLiteral(literal);
       text=text.replace(new RegExp(escaped,"gi"),"[REDACTED:"+String(policy.id)+"]");
     }
   }
