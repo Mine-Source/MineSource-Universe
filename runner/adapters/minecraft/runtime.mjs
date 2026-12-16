@@ -208,9 +208,30 @@ export function validateRuntimeManifest(manifest) {
   }
   if(!scenarios.some(s=>s.required!==false)) errors.push("At least one required scenario is required for runtime execution.");
 
+  const nonConsoleProfiles=profiles.filter(profile=>profile.role!=="console");
   for(const policy of manifest.messagePolicies||[]) {
     if(policy.visibility==="public-global"&&Number(policy.minimumRecipients)<3)
       errors.push(policy.id+" must require at least three online synthetic recipients.");
+    if(policy.visibility==="public-global"&&Number(policy.minimumRecipients)>nonConsoleProfiles.length)
+      errors.push(policy.id+" minimumRecipients exceeds the number of synthetic player actors.");
+    if(policy.visibility==="public-world") {
+      const scope=profiles.find(profile=>profile.id===policy.scopeActor);
+      if(!scope||scope.role==="console") errors.push(policy.id+" scopeActor must identify a connected player actor.");
+      const scopeWorld=scope?.world||"world";
+      const same=nonConsoleProfiles.filter(profile=>(profile.world||"world")===scopeWorld).length;
+      const other=nonConsoleProfiles.filter(profile=>(profile.world||"world")!==scopeWorld).length;
+      if(same<Number(policy.minimumSameWorldRecipients||0)) errors.push(policy.id+" does not have enough configured same-world actors.");
+      if(other<Number(policy.minimumOtherWorldRecipients||0)) errors.push(policy.id+" does not have enough configured other-world actors.");
+    }
+    if(policy.visibility==="public-permission") {
+      const permission=String(policy.permission||"");
+      if(!/^[A-Za-z0-9._:-]{1,128}$/.test(permission)) errors.push(policy.id+" has an invalid permission node.");
+      const holders=nonConsoleProfiles.filter(profile=>profile.operator===true||profile.permissions?.includes("*")||profile.permissions?.includes(permission)).length;
+      const bystanders=nonConsoleProfiles.filter(profile=>profile.operator!==true&&!profile.permissions?.includes("*")&&
+        !profile.permissions?.includes(permission)).length;
+      if(holders<Number(policy.minimumPermissionHolders||0)) errors.push(policy.id+" does not have enough configured permission-holder actors.");
+      if(bystanders<Number(policy.minimumBystanders||0)) errors.push(policy.id+" does not have enough configured bystander actors.");
+    }
     if(!Array.isArray(policy.tests)||policy.tests.length===0) errors.push(policy.id+" must link at least one executable message policy scenario.");
     for(const id of policy.tests||[]) {
       const scenario=scenarios.find(s=>s.id===id);
