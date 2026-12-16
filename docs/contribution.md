@@ -12,3 +12,7 @@
 10. Actualiza el catálogo solo cuando el contrato esté validado.
 
 Los nuevos proyectos no deben copiar código de un runner antiguo sin verificar su versión y dependencias. El contrato compartido es la interfaz; el motor se versiona por separado.
+
+## Plataformas obligatorias
+
+Toda entrada de plugin Bukkit debe declarar `Paper` y `Spigot` en `plugin.platforms` y aportar pruebas de compilación y runtime para ambas. `Purpur` puede añadirse como objetivo adicional. Si el proyecto incluye un módulo Velocity, decláralo además y pruébalo por separado; no lo uses para sustituir Spigot. El validador del repositorio rechaza catálogos o manifiestos que omitan Paper o Spigot.
