@@ -26,14 +26,20 @@ export class SyntheticMinecraftClient {
     bot.on("kicked",reason=>record("kick",reason));
     bot.on("end",reason=>{this.connected=false;record("disconnect",reason);});
     bot.on("error",error=>record("client-error",error?.message||error));
-    return await Promise.race([
-      new Promise((resolve,reject)=>{
-        bot.once("spawn",()=>{this.connected=true;record("lifecycle","spawn");resolve(this);});
-        bot.once("kicked",reason=>reject(new Error(this.options.username+" kicked: "+String(reason))));
-        bot.once("error",reject);
-      }),
-      delay(timeoutMs).then(()=>{try{bot.quit("spawn timeout");}catch{} throw new Error(this.options.username+" spawn timeout");})
-    ]);
+    const controller=new AbortController();
+    try {
+      return await Promise.race([
+        new Promise((resolve,reject)=>{
+          bot.once("spawn",()=>{this.connected=true;record("lifecycle","spawn");resolve(this);});
+          bot.once("kicked",reason=>reject(new Error(this.options.username+" kicked: "+String(reason))));
+          bot.once("error",reject);
+        }),
+        delay(timeoutMs,undefined,{signal:controller.signal}).then(()=>{
+          try{bot.quit("spawn timeout");}catch{}
+          throw new Error(this.options.username+" spawn timeout");
+        })
+      ]);
+    } finally { controller.abort(); }
   }
 
   snapshot() { return this.events.slice(); }
