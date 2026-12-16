@@ -99,6 +99,7 @@
       "repository": "Mine-Source/Source-AnticheatVolt",
       "platforms": [
         "Paper",
+        "Spigot",
         "Velocity"
       ],
       "role": "Anti-cheat and proxy integration",
