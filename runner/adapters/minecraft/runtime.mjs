@@ -211,6 +211,22 @@ async function readBridgeMetrics(server,pluginName) {
   return parseBridgeMetrics(response,pluginName);
 }
 
+export function resolveSupportPlugins(providers=[]) {
+  const resolved=(providers||[]).map(provider=>{
+    const jarPath=path.resolve(provider.jarPath||"");
+    const required=provider.required!==false;
+    if(!fs.existsSync(jarPath)) {
+      if(required) throw new Error("Required support plugin JAR missing: "+provider.name+" at "+jarPath);
+      return {name:provider.name,path:null,sha256:null,required:false,available:false};
+    }
+    const actual=fileSha256(jarPath);
+    if(actual.toLowerCase()!==String(provider.sha256||"").toLowerCase())
+      throw new Error("Support plugin SHA-256 mismatch for "+provider.name);
+    return {name:provider.name,path:jarPath,sha256:actual,required,available:true};
+  });
+  return {all:resolved,active:resolved.filter(provider=>provider.available)};
+}
+
 export function validateRuntimeManifest(manifest) {
   const errors=[];
   const platforms=manifest.platforms||[];
@@ -367,19 +383,9 @@ export async function runMinecraftMatrix(manifest, options={}) {
   const bridgeHash=fileSha256(bridgeJar);
   if(bridgeHash.toLowerCase()!==manifest.execution.permissionBridgeSha256.toLowerCase())
     throw new Error("QA permission bridge SHA-256 mismatch.");
-  const supportPlugins=(manifest.execution.supportPlugins||[]).map(provider=>{
-    const jarPath=path.resolve(provider.jarPath||"");
-    const required=provider.required!==false;
-    if(!fs.existsSync(jarPath)) {
-      if(required) throw new Error("Required support plugin JAR missing: "+provider.name+" at "+jarPath);
-      return {name:provider.name,path:null,sha256:null,required:false,available:false};
-    }
-    const actual=fileSha256(jarPath);
-    if(actual.toLowerCase()!==String(provider.sha256||"").toLowerCase())
-      throw new Error("Support plugin SHA-256 mismatch for "+provider.name);
-    return {name:provider.name,path:jarPath,sha256:actual,required,available:true};
-  });
-  const activeSupportPlugins=supportPlugins.filter(provider=>provider.available);
+  const supportResolution=resolveSupportPlugins(manifest.execution.supportPlugins||[]);
+  const supportPlugins=supportResolution.all;
+  const activeSupportPlugins=supportResolution.active;
   const outputDir=path.resolve(options.outputDir||"production-assurance");
   fs.mkdirSync(outputDir,{recursive:true});
   const report=createReport(
