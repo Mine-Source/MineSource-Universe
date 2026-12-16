@@ -1,11 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
 import fs from "node:fs";
 import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
+import { syntheticUsername } from "../../core/actors.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
-function actorUsername(id) {
-  return "MSQ"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,13);
-}
+const actorUsername = syntheticUsername;
 function bridgeValue(response,marker,username) {
   const lines=String(response||"").split(/\r?\n/);
   const line=lines.find(value=>value.includes("MSQA|"+marker+"|"+username+"|"));
