@@ -7,6 +7,7 @@ import { SyntheticMinecraftClient } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
 import { executeScenario } from "../../core/scenario-engine.mjs";
 import { createReport, addCheck, recordFileEvidence, finalizeReport } from "../../core/report.mjs";
+import { inspectManifest } from "../../core/manifest-validator.mjs";
 
 function resolvePluginArtifact(manifest, cliPath) {
   const candidate=cliPath||manifest.artifact?.path;
@@ -69,7 +70,7 @@ function escapeRegexLiteral(value) {
   return escaped;
 }
 
-function redactText(value,manifest) {
+export function redactText(value,manifest) {
   let text=String(value??"");
   for(const policy of manifest.messagePolicies||[]) {
     const literal=String(policy.contentPattern||"");
@@ -187,6 +188,8 @@ export function validateRuntimeManifest(manifest) {
 }
 
 export async function runMinecraftMatrix(manifest, options={}) {
+  const contract=inspectManifest(manifest);
+  if(!contract.valid) throw new Error("Production manifest rejected:\\n- "+contract.errors.join("\\n- "));
   const runtimeErrors=validateRuntimeManifest(manifest);
   if(runtimeErrors.length) throw new Error("Runtime manifest rejected:\n- "+runtimeErrors.join("\n- "));
 
@@ -318,11 +321,17 @@ export async function runMinecraftMatrix(manifest, options={}) {
       }
     } catch(error) {
       scenarioFailure=true;
-      report.checks.push({
-        id:"runtime."+platform.name+".startup",
-        status:"failed",required:true,evidence:"pending",
-        details:String(error?.stack||error)
-      });
+      const startupCheck=report.checks.find(check=>check.id==="runtime."+platform.name+".startup");
+      if(startupCheck) {
+        startupCheck.status="failed";
+        startupCheck.details=String(error?.stack||error);
+      } else {
+        report.checks.push({
+          id:"runtime."+platform.name+".startup",
+          status:"failed",required:true,evidence:"pending",
+          details:String(error?.stack||error)
+        });
+      }
     } finally {
       for(const client of actors.values()) {
         try { await client.disconnect("QA platform teardown"); } catch {}
