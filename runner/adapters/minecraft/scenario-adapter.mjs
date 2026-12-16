@@ -38,6 +38,7 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
         case "player-command": return await target.command(step.command,step.waitMs??500);
         case "player-chat": return await target.chat(step.message,step.waitMs??350);
         case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0);
+        case "close-window": return {closed:await target.closeWindow()};
         case "wait":
           await delay(Math.max(0,Math.min(60000,Number(step.durationMs??250))));
           return {waitedMs:Number(step.durationMs??250)};
