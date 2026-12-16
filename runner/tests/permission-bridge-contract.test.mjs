@@ -20,3 +20,20 @@ test("bridge plugin descriptor registers only the QA bridge command",()=>{
   assert.match(descriptor,/name: MineSourceQABridge/);
   assert.match(descriptor,/default: op/);
 });
+test("bridge preserves effective permission profiles across quit and rejoin",()=>{
+  const source=fs.readFileSync(path.join(root,"src/main/java/dev/minesource/qa/PermissionBridgePlugin.java"),"utf8");
+  assert.match(source,/implements Listener/);
+  assert.match(source,/Map<UUID, Map<String, Boolean>> permissionProfiles/);
+  assert.match(source,/onPlayerQuit\(PlayerQuitEvent event\)/);
+  assert.match(source,/attachments\.remove\(id\)/);
+  assert.match(source,/onPlayerJoin\(PlayerJoinEvent event\)/);
+  assert.match(source,/permissionProfiles\.get\(id\)/);
+  assert.match(source,/attachment\.setPermission\(entry\.getKey\(\), entry\.getValue\(\)\)/);
+  assert.match(source,/permissionProfiles\.computeIfAbsent/);
+});
+test("bridge cancels its tick monitor and clears transient permission state on disable",()=>{
+  const source=fs.readFileSync(path.join(root,"src/main/java/dev/minesource/qa/PermissionBridgePlugin.java"),"utf8");
+  assert.match(source,/tickMonitor\.cancel\(\)/);
+  assert.match(source,/attachments\.clear\(\)/);
+  assert.match(source,/permissionProfiles\.clear\(\)/);
+});
