@@ -14,6 +14,7 @@ const baseExecution={
   permissionBridgeJarPath:"bridge.jar",
   permissionBridgeSha256:"c".repeat(64),
   permissionBridgeApiVersion:"1.21.11-R0.1-SNAPSHOT",
+  clientVersion:"1.21.11",
   timeouts:{startupSeconds:120,stepSeconds:30,scenarioSeconds:180,shutdownSeconds:20}
 };
 const scenarios=[{id:"smoke",required:true,stateChanges:false,steps:[{id:"wait",actor:"actor1",action:"wait",durationMs:1}],
