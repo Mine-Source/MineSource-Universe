@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { EphemeralMinecraftServer } from "../adapters/minecraft/server.mjs";
+import { writeJunit } from "../adapters/minecraft/runtime.mjs";
+
+function fakeProcess() {
+  const proc=new EventEmitter();
+  proc.exitCode=null;
+  proc.signalCode=null;
+  proc.kill=(signal)=>{
+    proc.signalCode=signal;
+    queueMicrotask(()=>proc.emit("exit",null,signal));
+    return true;
+  };
+  return proc;
+}
+
+test("server shutdown records a graceful exit as successful",async()=>{
+  const server=new EphemeralMinecraftServer({platform:"Paper"});
+  const proc=fakeProcess();
+  server.process=proc;
+  server.rcon={
+    send:async command=>{
+      assert.equal(command,"stop");
+      proc.exitCode=0;
+      proc.emit("exit",0,null);
+      return "stopping";
+    },
+    end:async()=>{}
+  };
+  const result=await server.stop(25);
+  assert.equal(result.graceful,true);
+  assert.equal(result.forcedKill,false);
+  assert.equal(result.alive,false);
+});
+test("server shutdown records a forced kill as non-graceful",async()=>{
+  const server=new EphemeralMinecraftServer({platform:"Spigot"});
+  server.process=fakeProcess();
+  server.rcon={send:async()=>{throw new Error("RCON unavailable");},end:async()=>{}};
+  const result=await server.stop(5);
+  assert.equal(result.graceful,false);
+  assert.equal(result.forcedKill,true);
+  assert.equal(result.alive,false);
+});
+test("JUnit represents optional skipped scenarios as skipped, not failed",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"msqa-junit-"));
+  try {
+    const file=path.join(dir,"junit.xml");
+    writeJunit({checks:[
+      {id:"pass",status:"passed"},
+      {id:"optional",status:"skipped",details:"Not applicable"},
+      {id:"failure",status:"failed",details:"Assertion failed"}
+    ]},file);
+    const xml=fs.readFileSync(file,"utf8");
+    assert.match(xml,/<skipped message="skipped">Not applicable<\/skipped>/);
+    assert.match(xml,/<failure type="failure"/);
+    assert.match(xml,/failures="1" skipped="1"/);
+    assert.doesNotMatch(xml,/<failure type="failure" message="skipped"/);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
