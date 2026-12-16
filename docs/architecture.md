@@ -40,12 +40,13 @@ Los manifiestos y reportes tienen versión explícita. Los cambios incompatibles
 
 ## Compatibilidad obligatoria Paper + Spigot
 
-Todo plugin Bukkit de Mine-Source debe mantener compatibilidad funcional con **Paper y Spigot**. Universe trata ambas plataformas como requisitos obligatorios, no como alternativas. El artefacto debe compilar contra las APIs adecuadas y cargar/ejecutar sus flujos críticos en servidores efímeros separados de Paper y Spigot.
+Los ocho plugins Bukkit de Mine-Source deben mantener compatibilidad funcional con **Paper y Spigot**. Universe trata ambas plataformas como requisitos obligatorios, no como alternativas. El artefacto debe compilar contra las APIs adecuadas y cargar/ejecutar sus flujos críticos en servidores efímeros separados de Paper y Spigot.
 
 - Evitar dependencias directas de clases o métodos exclusivos de Paper en el código común del plugin.
 - Si una función requiere API exclusiva de Paper, aislarla detrás de un adaptador opcional y mantener una ruta funcional en Spigot; si no existe alternativa, esa función no puede bloquear el arranque ni romper el resto del plugin en Spigot.
 - Purpur es una matriz adicional, no reemplaza la prueba Spigot.
-- Los módulos proxy como Velocity son complementarios y deben tener su propio artefacto/matriz; no reemplazan el requisito Paper + Spigot del plugin de servidor.
+- **Velocity está autorizado únicamente para el módulo proxy de Source-AnticheatVolt** y siempre es complementario. Ningún otro plugin incorpora soporte Velocity por ahora.
+- Los módulos proxy requieren su propio artefacto/matriz; no reemplazan el requisito Paper + Spigot del componente de servidor.
 - La compatibilidad solo se declara aprobada después de compilar, cargar, habilitar, probar comandos/eventos/GUIs y deshabilitar en ambas plataformas con la misma versión del artefacto.
 
 La entrada del catálogo expresa el objetivo de soporte. El estado de certificación se mantiene separado y requiere evidencia por plataforma.
