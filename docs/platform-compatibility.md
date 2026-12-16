@@ -4,12 +4,12 @@
 
 Todos los plugins de servidor Bukkit de Mine-Source deben ser compatibles con **Paper y Spigot**. Son requisitos simultáneos, no opciones excluyentes.
 
-- **Paper:** plataforma obligatoria.
-- **Spigot:** plataforma obligatoria.
+- **Paper:** plataforma obligatoria para los ocho plugins.
+- **Spigot:** plataforma obligatoria para los ocho plugins.
 - **Purpur:** plataforma adicional opcional; nunca sustituye Spigot.
-- **Velocity:** plataforma adicional para un módulo proxy separado; nunca sustituye Paper ni Spigot.
+- **Velocity:** por ahora, permitido exclusivamente para **Source-AnticheatVolt**, como módulo proxy adicional. No se incorpora a los demás plugins ni sustituye Paper o Spigot.
 
-Source-AnticheatVolt puede mantener su módulo Velocity, pero su componente de servidor debe cumplir también Paper + Spigot. Los ocho proyectos del catálogo son plugins del ecosistema y deben satisfacer la regla.
+La excepción de Velocity está limitada a Source-AnticheatVolt. No se debe crear infraestructura, dependencias, módulos ni promesas de soporte Velocity para Source-Core, Source-Admin, Source-Economy, Source-Chat, Source-Warp, Source-Games o Source-Cosmetics salvo que la política se cambie expresamente en Universe.
 
 ## Qué significa compatibilidad
 
@@ -23,6 +23,8 @@ No basta con compilar contra Paper ni con que el JAR se habilite una vez. Para c
 6. Ejecutar escenarios sintéticos críticos con jugadores automatizados en ambas plataformas.
 7. Adjuntar versión exacta del servidor, Minecraft, Java, dependencias, commit y SHA-256 del artefacto en el reporte.
 
+El módulo Velocity de Source-AnticheatVolt requiere además su propia matriz y evidencia de integración proxy. Esa matriz es independiente y adicional a las pruebas Paper + Spigot del componente de servidor.
+
 ## Diseño del código
 
 - El código compartido debe usar APIs Bukkit/Spigot cuando exista funcionalidad equivalente.
@@ -34,12 +36,12 @@ No basta con compilar contra Paper ni con que el JAR se habilite una vez. Para c
 
 ## Matriz y resultado
 
-| Plataforma | Build/API | Load/enable/disable | Smoke funcional | Estado |
-|---|---|---|---|---|
-| Paper | Obligatorio | Obligatorio | Obligatorio | Pendiente hasta evidencia |
-| Spigot | Obligatorio | Obligatorio | Obligatorio | Pendiente hasta evidencia |
-| Purpur | Si se declara | Si se declara | Si se declara | Adicional |
-| Velocity | Si existe módulo proxy | Si se declara | Pruebas proxy específicas | Adicional |
+| Plataforma | Alcance | Requisito |
+|---|---|---|
+| Paper | Los ocho plugins | Build/API, load/enable/disable y smoke funcional |
+| Spigot | Los ocho plugins | Build/API, load/enable/disable y smoke funcional |
+| Purpur | Solo si el plugin lo declara | Matriz adicional |
+| Velocity | Solo módulo proxy de Source-AnticheatVolt | Matriz proxy adicional |
 
 Un fallo o ausencia en Paper o Spigot bloquea el gate de producción. Un resultado Paper exitoso no compensa Spigot pendiente/fallido.
 
@@ -49,4 +51,4 @@ La lista `platforms` en `catalog/plugins.json` expresa los objetivos de compatib
 
 ## Incorporación de plugins nuevos
 
-Toda nueva entrada Bukkit debe incluir `Paper` y `Spigot` en `plugin.platforms`. El esquema de manifiesto y `scripts/validate-universe.mjs` rechazan omisiones. Los proyectos con módulo Velocity deben declararlo adicionalmente y mantener su propia matriz.
+Toda nueva entrada Bukkit debe incluir `Paper` y `Spigot` en `plugin.platforms`. `Velocity` solo puede aparecer en la entrada `source-anticheatvolt` del catálogo y solo para su módulo proxy. El esquema de manifiesto y `scripts/validate-universe.mjs` rechazan omisiones de Paper/Spigot y declaraciones de Velocity fuera de esa excepción.
