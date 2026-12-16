@@ -4,6 +4,8 @@ import java.util.Map;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.util.UUID;
+import java.util.Properties;
+import java.io.InputStream;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -43,13 +45,17 @@ public final class PermissionBridgePlugin extends JavaPlugin {
             sender.sendMessage("MSQA|ERROR|CONSOLE_ONLY");
             return true;
         }
-        if (args.length < 2) {
+        if (args.length < 1) {
             sender.sendMessage("MSQA|ERROR|USAGE");
             return true;
         }
 
         String operation = args[0].toLowerCase(java.util.Locale.ROOT);
-        boolean serverOperation = operation.equals("createworld") || operation.equals("metrics");
+        boolean serverOperation = operation.equals("createworld") || operation.equals("metrics") || operation.equals("info");
+        if (!serverOperation && args.length < 2) {
+            sender.sendMessage("MSQA|ERROR|USAGE");
+            return true;
+        }
         Player player = serverOperation ? null : Bukkit.getPlayerExact(args[1]);
         if (player == null && !serverOperation) {
             sender.sendMessage("MSQA|ERROR|PLAYER_OFFLINE|" + args[1]);
@@ -57,6 +63,22 @@ public final class PermissionBridgePlugin extends JavaPlugin {
         }
 
         switch (operation) {
+            case "info" -> {
+                Properties properties = new Properties();
+                try (InputStream input = getResource("bridge.properties")) {
+                    if (input == null) {
+                        sender.sendMessage("MSQA|ERROR|BRIDGE_METADATA_MISSING");
+                        return true;
+                    }
+                    properties.load(input);
+                } catch (Exception exception) {
+                    sender.sendMessage("MSQA|ERROR|BRIDGE_METADATA_INVALID");
+                    return true;
+                }
+                sender.sendMessage("MSQA|INFO|" + getDescription().getName() + "|" +
+                    getDescription().getVersion() + "|" + properties.getProperty("paperApiVersion", "unknown"));
+                return true;
+            }
             case "metrics" -> {
                 if (args.length != 2 || !args[1].matches("[A-Za-z0-9_-]{1,64}")) {
                     sender.sendMessage("MSQA|ERROR|INVALID_PLUGIN_NAME");
