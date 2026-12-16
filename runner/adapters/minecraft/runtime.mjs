@@ -7,7 +7,7 @@ import { EphemeralMinecraftServer, fileSha256 } from "./server.mjs";
 import { SyntheticMinecraftClient } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
 import { executeScenario } from "../../core/scenario-engine.mjs";
-import { createReport, addCheck, recordFileEvidence, finalizeReport } from "../../core/report.mjs";
+import { createReport, addCheck, recordFileEvidence, finalizeReport, toAssuranceReport } from "../../core/report.mjs";
 import { inspectManifest } from "../../core/manifest-validator.mjs";
 import { syntheticUsername } from "../../core/actors.mjs";
 import { inspectPluginJar, compareDescriptorToManifest } from "../../core/discovery.mjs";
@@ -712,10 +712,17 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
   finalizeReport(report,requiredEvidence);
   const reportFile=path.join(outputDir,"production-assurance-report.json");
-  fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+"\n");
-  if(report.status!=="PASSED"||scenarioFailure)
-    throw Object.assign(new Error("Minecraft matrix did not pass; see "+reportFile),{report});
-  return report;
+  const normalizedReport=toAssuranceReport(report,{
+    platform:"Paper + Spigot",
+    serverVersion:manifest.platforms.filter(p=>p.required&&["Paper","Spigot"].includes(p.name))
+      .map(p=>p.name+" "+p.minecraftVersion+" / "+p.serverVersion).join("; "),
+    javaVersion:manifest.platforms.filter(p=>p.required&&["Paper","Spigot"].includes(p.name))
+      .map(p=>p.name+" Java "+p.javaVersion).join("; ")
+  });
+  fs.writeFileSync(reportFile,JSON.stringify(normalizedReport,null,2)+"\n");
+  if(normalizedReport.run.status!=="passed"||scenarioFailure)
+    throw Object.assign(new Error("Minecraft matrix did not pass; see "+reportFile),{report:normalizedReport});
+  return normalizedReport;
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.meta.url).pathname)) {
