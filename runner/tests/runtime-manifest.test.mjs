@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -40,4 +40,12 @@ test("runtime manifest requires bridge SHA and executable assertions",()=>{
   const result=validateRuntimeManifest({platforms,execution:{...baseExecution,permissionBridgeSha256:"bad"},scenarios:[{...scenarios[0],assertions:[]}]});
   assert.ok(result.some(e=>e.includes("permissionBridgeSha256")));
   assert.ok(result.some(e=>e.includes("no assertions")));
+});
+test("Java version parser handles legacy and modern version formats",()=>{
+  assert.deepEqual(parseJavaMajor('openjdk version "21.0.2" 2024-01-16'),{major:21,version:"21.0.2"});
+  assert.deepEqual(parseJavaMajor('openjdk version "25-ea" 2025-03-18'),{major:25,version:"25-ea"});
+  assert.deepEqual(parseJavaMajor('java version "1.8.0_402"'),{major:8,version:"1.8.0_402"});
+});
+test("Java version parser rejects unknown output",()=>{
+  assert.throws(()=>parseJavaMajor("Java runtime unavailable"),/Could not determine/);
 });
