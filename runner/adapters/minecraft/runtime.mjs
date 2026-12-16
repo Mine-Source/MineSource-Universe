@@ -19,7 +19,7 @@ function resolvePluginArtifact(manifest, cliPath) {
 }
 
 function idForActor(id) {
-  const normalized="Q"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,15);
+  const normalized="MSQ"+String(id??"").replace(/[^a-z0-9]/gi,"").slice(0,13);
   return normalized;
 }
 
