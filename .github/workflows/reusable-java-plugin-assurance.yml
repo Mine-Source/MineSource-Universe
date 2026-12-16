@@ -1,0 +1,83 @@
+name: Reusable Java Plugin Assurance
+
+on:
+  workflow_call:
+    inputs:
+      manifest_path:
+        description: Path to the plugin assurance manifest in the calling repository.
+        required: true
+        type: string
+      java_version:
+        description: JDK used to build and test the plugin.
+        required: false
+        default: "21"
+        type: string
+      maven_goals:
+        description: Maven goals for deterministic build and test execution.
+        required: false
+        default: "clean verify"
+        type: string
+    outputs:
+      tested_commit:
+        description: Commit SHA that was built and tested.
+        value: ${{ jobs.assurance.outputs.tested_commit }}
+
+permissions:
+  contents: read
+
+jobs:
+  assurance:
+    name: Manifest, build and unit/integration tests
+    runs-on: ubuntu-latest
+    outputs:
+      tested_commit: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Checkout plugin under test
+        uses: actions/checkout@v4
+      - name: Record tested commit
+        id: commit
+        shell: bash
+        run: echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Checkout Universe contracts
+        uses: actions/checkout@v4
+        with:
+          repository: Mine-Source/MineSource-Universe
+          ref: main
+          path: .minesource-universe
+      - name: Validate manifest JSON
+        shell: bash
+        env:
+          MANIFEST_PATH: ${{ inputs.manifest_path }}
+        run: |
+          test -f "$MANIFEST_PATH" || { echo "Missing manifest: $MANIFEST_PATH"; exit 1; }
+          node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$MANIFEST_PATH"
+      - name: Validate manifest against Universe schema
+        shell: bash
+        env:
+          MANIFEST_PATH: ${{ inputs.manifest_path }}
+        run: |
+          npx --yes ajv-cli@5 validate \
+            --spec=draft2020 \
+            -s .minesource-universe/schemas/production-assurance.schema.json \
+            -d "$MANIFEST_PATH"
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+          cache: maven
+      - name: Build and run Maven verification
+        shell: bash
+        env:
+          MAVEN_GOALS: ${{ inputs.maven_goals }}
+        run: mvn -B $MAVEN_GOALS
+      - name: Upload baseline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minesource-java-assurance-${{ github.sha }}
+          if-no-files-found: warn
+          path: |
+            target/surefire-reports/**
+            target/failsafe-reports/**
+            target/*.jar
