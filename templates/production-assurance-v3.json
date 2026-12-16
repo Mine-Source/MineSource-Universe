@@ -176,7 +176,8 @@
     "budgets": {
       "maxMsptDeltaP95": 2,
       "maxHeapDeltaMb": 128,
-      "maxTaskLeakCount": 0
+      "maxTaskLeakCount": 0,
+      "maxTickIntervalDeltaP95Ms": 5
     }
   },
   "evidence": {
