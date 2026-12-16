@@ -119,6 +119,35 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
         const target=actor(actorId);
         return escapeLiteral(target.getWindow()?.title).includes(escapeLiteral(args.join(":")));
       }
+      if(kind==="window-open") return actor(actorId).getWindow()!==null;
+      if(kind==="window-closed") return actor(actorId).getWindow()===null;
+      if(kind==="window-slot-empty") {
+        const target=actor(actorId);
+        const slot=Number(args[0]);
+        const item=target.getWindow()?.slots?.find(value=>value.slot===slot);
+        return !item;
+      }
+      if(kind==="window-slot-item") {
+        const target=actor(actorId);
+        const slot=Number(args[0]);
+        const expected=escapeLiteral(args.slice(1).join(":"));
+        const item=target.getWindow()?.slots?.find(value=>value.slot===slot);
+        return Boolean(item&&escapeLiteral(item.name)===expected);
+      }
+      if(kind==="window-slot-name-contains") {
+        const target=actor(actorId);
+        const slot=Number(args[0]);
+        const expected=escapeLiteral(args.slice(1).join(":"));
+        const item=target.getWindow()?.slots?.find(value=>value.slot===slot);
+        return Boolean(item&&escapeLiteral(item.displayName||item.customName||"").includes(expected));
+      }
+      if(kind==="window-slot-count") {
+        const target=actor(actorId);
+        const slot=Number(args[0]);
+        const expected=Number(args[1]);
+        const item=target.getWindow()?.slots?.find(value=>value.slot===slot);
+        return item?.count===expected;
+      }
       if(kind==="actor-connected") return actor(actorId).connected===true;
       if(kind==="actor-disconnected") return actor(actorId).connected===false;
       if(kind==="scenario-precondition") return true;
