@@ -48,3 +48,14 @@ El repositorio se está preparando como infraestructura común. La existencia de
 7. Publicar solo cuando todos los gates obligatorios estén aprobados y los artefactos correspondan al mismo commit.
 
 Consulta [la arquitectura](docs/architecture.md), [los niveles de prueba](docs/testing-levels.md), [la política de certificación](docs/release-gates.md) y [la operación](docs/operations.md), [el harness Minecraft](docs/minecraft-harness.md) y [cómo contribuir](docs/contribution.md).
+
+## Auditoría y roadmap de producción
+
+La auditoría de los ocho plugins, el backlog por producto y el estándar poka-yoke están documentados en [Auditoría de preparación para producción](docs/audits/2026-12-16-ecosystem-production-readiness.md).
+
+Se conservan también:
+- [Ledger de los 146 pull requests](docs/audits/2026-12-16-pull-request-ledger.json).
+- [Inventario de archivos de prueba, workflows y SHA main](docs/audits/2026-12-16-test-inventory.json).
+- [Índice de auditorías](docs/audits/README.md).
+
+El estado al 16 de diciembre de 2026 es de evaluación en curso: ningún plugin tiene todavía Production Assurance Passed con el estándar completo. El informe diferencia defectos potenciales del producto, fallos de harness y cobertura pendiente.

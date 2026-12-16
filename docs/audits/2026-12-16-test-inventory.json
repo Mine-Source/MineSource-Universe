@@ -1,0 +1,273 @@
+{
+  "snapshotDate": "2026-12-16",
+  "method": "Recursive main-branch tree inventory; test file detection by test/tests directories and common test filename suffixes. This is an index, not a quality or coverage score.",
+  "repositories": [
+    {
+      "repository": "Mine-Source/Source-Chat",
+      "mainTreeSha": "ea390340f263cd9d5cd2d1294be38cb78dae92c4",
+      "truncated": false,
+      "trackedFileCount": 126,
+      "testFileCount": 8,
+      "testFiles": [
+        "src/test/java/dev/minesource/sourcechat/ChatAbuseSimulationTest.java",
+        "src/test/java/dev/minesource/sourcechat/CommandPolicyTest.java",
+        "src/test/java/dev/minesource/sourcechat/ConfigurationSafetyTest.java",
+        "src/test/java/dev/minesource/sourcechat/FiltersRegexTest.java",
+        "src/test/java/dev/minesource/sourcechat/InfractionClearTest.java",
+        "src/test/java/dev/minesource/sourcechat/MenuPokaYokeTest.java",
+        "src/test/java/dev/minesource/sourcechat/ProductionSafeguardsTest.java",
+        "src/test/java/dev/minesource/sourcechat/RulePriorityTest.java"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml",
+        ".github/workflows/release.yml"
+      ],
+      "ciAndValidationFiles": []
+    },
+    {
+      "repository": "Mine-Source/Source-Economy",
+      "mainTreeSha": "bb6ba4cff82270a55c4ebb5f0b5d87453fc51a65",
+      "truncated": false,
+      "trackedFileCount": 146,
+      "testFileCount": 8,
+      "testFiles": [
+        "src/test/java/com/economycore/EcosystemBoundaryTest.java",
+        "src/test/java/com/economycore/core/EcosystemBoundaryTest.java",
+        "src/test/java/com/economycore/core/LedgerInvariantTest.java",
+        "src/test/java/com/economycore/core/MailboxStoreTest.java",
+        "src/test/java/com/economycore/core/MigrationsTest.java",
+        "src/test/java/com/economycore/core/ModuleStartupPolicyTest.java",
+        "src/test/java/com/economycore/core/MoneyTest.java",
+        "src/test/java/com/economycore/core/OrderBookTest.java"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml"
+      ],
+      "ciAndValidationFiles": [
+        ".github/scripts/paper-smoke-test.sh",
+        ".github/scripts/staging-crash-test.sh",
+        ".github/scripts/verify-jar-boundaries.sh"
+      ]
+    },
+    {
+      "repository": "Mine-Source/Source-Warp",
+      "mainTreeSha": "ddd70d86291c3cc3aa2ceeeb3ea6beb9f6db1990",
+      "truncated": false,
+      "trackedFileCount": 137,
+      "testFileCount": 6,
+      "testFiles": [
+        "src/test/java/dev/sourcewarp/config/PluginDescriptorTest.java",
+        "src/test/java/dev/sourcewarp/config/ResourceYamlTest.java",
+        "src/test/java/dev/sourcewarp/portals/CommandSafetyTest.java",
+        "src/test/java/dev/sourcewarp/rtp/RtpServiceTest.java",
+        "src/test/java/dev/sourcewarp/storage/DatabaseTransactionTest.java",
+        "src/test/java/dev/sourcewarp/teleport/SafeSpotTest.java"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml",
+        ".github/workflows/release.yml"
+      ],
+      "ciAndValidationFiles": []
+    },
+    {
+      "repository": "Mine-Source/Source-Games",
+      "mainTreeSha": "3782bd92a233d339a19a5c0f30c6eeb19744ee17",
+      "truncated": false,
+      "trackedFileCount": 61,
+      "testFileCount": 1,
+      "testFiles": [
+        "src/test/java/com/sourcegames/core/SafetyRulesTest.java"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml",
+        ".github/workflows/release.yml"
+      ],
+      "ciAndValidationFiles": []
+    },
+    {
+      "repository": "Mine-Source/Source-Cosmetics",
+      "mainTreeSha": "578aad369e472b49cf5554ea2c600f578657c906",
+      "truncated": false,
+      "trackedFileCount": 36,
+      "testFileCount": 1,
+      "testFiles": [
+        "src/test/java/dev/minesource/sourcecosmetics/SafetyDefaultsTest.java"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml",
+        ".github/workflows/release.yml"
+      ],
+      "ciAndValidationFiles": []
+    },
+    {
+      "repository": "Mine-Source/Source-Core",
+      "mainTreeSha": "e4a313ae528613e6adeb2b6fd60b6d1720947fef",
+      "truncated": false,
+      "trackedFileCount": 140,
+      "testFileCount": 18,
+      "testFiles": [
+        "src/test/java/dev/sourcecore/command/CommandRegistryTest.java",
+        "src/test/java/dev/sourcecore/config/ConfigManagerTest.java",
+        "src/test/java/dev/sourcecore/config/ProfilesTest.java",
+        "src/test/java/dev/sourcecore/config/SettingTest.java",
+        "src/test/java/dev/sourcecore/performance/ChunkRadiusQueryTest.java",
+        "src/test/java/dev/sourcecore/performance/EntityTrackerTest.java",
+        "src/test/java/dev/sourcecore/performance/cleanup/CleanupModuleTest.java",
+        "src/test/java/dev/sourcecore/performance/limits/BlockLimitResolverTest.java",
+        "src/test/java/dev/sourcecore/performance/limits/WorldEntityLimitResolverTest.java",
+        "src/test/java/dev/sourcecore/protection/RateLimitWindowTest.java",
+        "src/test/java/dev/sourcecore/storage/DatabaseTest.java",
+        "src/test/java/dev/sourcecore/storage/LoadAdmissionTest.java",
+        "src/test/java/dev/sourcecore/storage/MigrationsTest.java",
+        "src/test/java/dev/sourcecore/storage/PlayerRepositoryTest.java",
+        "src/test/java/dev/sourcecore/storage/PlayerServicePendingLoadTest.java",
+        "src/test/java/dev/sourcecore/util/PlatformTest.java",
+        "test/load/mineflayer-load.mjs",
+        "tests/ci/player-smoke.mjs"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml",
+        ".github/workflows/load-test.yml"
+      ],
+      "ciAndValidationFiles": [
+        "test/load/mineflayer-load.mjs"
+      ]
+    },
+    {
+      "repository": "Mine-Source/Source-Admin",
+      "mainTreeSha": "4c29ca3d514118e807b188613215566e12259856",
+      "truncated": false,
+      "trackedFileCount": 242,
+      "testFileCount": 25,
+      "testFiles": [
+        "src/test/java/com/sourceadmin/CommandOwnershipTest.java",
+        "src/test/java/com/sourceadmin/EcosystemBoundaryTest.java",
+        "src/test/java/com/sourceadmin/core/PluginDescriptorTest.java",
+        "src/test/java/com/sourceadmin/core/ServiceRegistryTest.java",
+        "src/test/java/com/sourceadmin/core/YamlResourcesTest.java",
+        "src/test/java/com/sourceadmin/database/DatabaseBackupRestoreTest.java",
+        "src/test/java/com/sourceadmin/database/DatabaseManagerSafetyTest.java",
+        "src/test/java/com/sourceadmin/database/MigrationManagerTest.java",
+        "src/test/java/com/sourceadmin/database/repository/AuditRepositoryLimitTest.java",
+        "src/test/java/com/sourceadmin/integrations/IntegrationContractTest.java",
+        "src/test/java/com/sourceadmin/integrations/discord/DiscordWebhookServiceTest.java",
+        "src/test/java/com/sourceadmin/modules/community/CommunityRepositorySafetyTest.java",
+        "src/test/java/com/sourceadmin/modules/community/HelpopRepositorySafetyTest.java",
+        "src/test/java/com/sourceadmin/modules/community/ModerationCaseRepositoryTest.java",
+        "src/test/java/com/sourceadmin/modules/community/ModerationCaseServiceTest.java",
+        "src/test/java/com/sourceadmin/modules/punishments/LiteBansHistoryStateTest.java",
+        "src/test/java/com/sourceadmin/modules/punishments/PunishmentCapabilitiesTest.java",
+        "src/test/java/com/sourceadmin/modules/punishments/PunishmentDurationSafetyTest.java",
+        "src/test/java/com/sourceadmin/modules/punishments/PunishmentProviderGuardTest.java",
+        "src/test/java/com/sourceadmin/modules/staff/StaffInventoryLayoutTest.java",
+        "src/test/java/com/sourceadmin/modules/staff/StaffPendingEntryTest.java",
+        "src/test/java/com/sourceadmin/utilities/AsyncKeyedSerialExecutorTest.java",
+        "src/test/java/com/sourceadmin/utilities/DurationParserTest.java",
+        "src/test/java/com/sourceadmin/utilities/InventoryDataMigrationTest.java",
+        "src/test/java/com/sourceadmin/utilities/RateLimiterTest.java"
+      ],
+      "workflowFiles": [
+        ".github/workflows/api-compatibility.yml",
+        ".github/workflows/build.yml",
+        ".github/workflows/ecosystem-integration.yml",
+        ".github/workflows/extended-staging.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/spigot-runtime.yml"
+      ],
+      "ciAndValidationFiles": []
+    },
+    {
+      "repository": "Mine-Source/Source-AnticheatVolt",
+      "mainTreeSha": "a486486178ac9ba70989e890c670aabc9037df96",
+      "truncated": false,
+      "trackedFileCount": 967,
+      "testFileCount": 70,
+      "testFiles": [
+        "common/test/com/sourcevolt/anticheatvolt/api/TimedHashMapTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/VoltPlayerHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/BlockCheckerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/BlockTransitionTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/data/ChunkDataHeightmapTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/data/ChunkDataSectionCountTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/data/ChunkDataSectionFramingTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/data/ChunkSnapshotTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/data/reader/ChunkSectionReader1_18Test.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/data/reader/ChunkSectionReader1_21_5Test.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/block/palette/PaletteImplTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/entity/BoundingBoxBlockEnumerationTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/entity/BoundingBoxTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/events/EventManagerDispatchCacheTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/impl/WorldReplicationEntityLifecycleTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/impl/WorldReplicationHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/impl/WorldReplicationHistoryTruncationTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/impl/WorldReplicationModelTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/impl/server/ChunkSnapshotHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/impl/server/CompensatedWorldTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/location/WorldCoordinateTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/BlockPlacementHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/MovementCalibrationHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/MovementHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/MovementSimulationTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/MovementSimulatorPropertyTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/MovementSimulatorTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/movement/ScaffoldRiseAnalyzerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/ExplosionPacketTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/PacketPreflightPolicyTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/nms/NamedVersionBlockStateTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/nms/PacketSerializerFuzzTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/nms/PacketSerializerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/nms/Version1_21_11PacketMappingTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/nms/channels/netty/NettyHandlerCommonTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/packet/playin/NPacketPlayInPlayerInputTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/packet/playin/NPacketPlayInPongTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/packet/playout/Modern12111PacketDecodeTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/packets/packet/playout/NPacketPlayOutEntityVelocityTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/protocols/CheckConditionsTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/protocols/CheckManagerSignatureTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/protocols/ViolationLedgerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/ray/block/BlockRayBuilderTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/api/yaml/YamlConfigurationConcurrencyTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/PacketListenerWrapperValidationTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/commands/ReportCommandTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/AntiKnockbackTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/FastEatTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/FlyMovementGuardTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/ReachHistoryTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/TimerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/checkprocessor/PingSpoofSampleWindowTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/data/RotationGcdTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/data/StableVerticalDeltaWindowTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/protocols/data/TinyVerticalDeltaWindowTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/server/ProxyEventsManagerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/special/MaxPlayerPerIPTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/common/timers/AnalyzePacketTimerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/MinerateTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/ProofTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/VersionCompatibilityTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/ban/BanUtilsTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/pluginMessages/PluginMessageSecurityTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/pluginMessages/ProxyConnectMessageTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/storage/proof/database/DatabaseProofBatchTransactionTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/utils/IpRangeIndexTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/utils/SemVerTest.java",
+        "common/test/com/sourcevolt/anticheatvolt/universal/utils/UniversalConfigBootstrapTest.java",
+        "spigot/test/com/sourcevolt/anticheatvolt/spigot/movement/PaperCollisionResolverTest.java",
+        "validation/client-harness/metrics.test.mjs"
+      ],
+      "workflowFiles": [
+        ".github/workflows/build.yml",
+        ".github/workflows/paper-smoke.yml",
+        ".github/workflows/release.yml"
+      ],
+      "ciAndValidationFiles": [
+        "validation/client-harness/compare-control.mjs",
+        "validation/client-harness/metrics.mjs",
+        "validation/client-harness/metrics.test.mjs",
+        "validation/client-harness/package.json",
+        "validation/client-harness/run-control.mjs",
+        "validation/client-harness/run-fuzz.mjs",
+        "validation/client-harness/run.mjs"
+      ]
+    }
+  ]
+}
