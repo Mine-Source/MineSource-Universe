@@ -1,4 +1,5 @@
 import { inspectDomainCoverage } from "./domain-profiles.mjs";
+import { syntheticUsername } from "./actors.mjs";
 export function inspectManifest(manifest) {
   const errors=[];
   const need=(condition,message)=>{if(!condition) errors.push(message);};
@@ -120,9 +121,13 @@ export function inspectManifest(manifest) {
   for(const a of actors) {
     need(Boolean(a.id)&&!actorIds.has(a.id),"Actor IDs must be present and unique: "+a.id);
     actorIds.add(a.id);
-    const username="MSQ"+String(a.id||"").replace(/[^a-z0-9]/gi,"").slice(0,13);
-    need(!actorNames.has(username),"Actor IDs collide after Minecraft username normalization: "+a.id);
-    actorNames.add(username);
+    try {
+      const username=syntheticUsername(a.id);
+      need(!actorNames.has(username),"Actor IDs collide after Minecraft username normalization: "+a.id);
+      actorNames.add(username);
+    } catch(error) {
+      need(false,"Invalid synthetic actor ID "+a.id+": "+String(error?.message||error));
+    }
   }
   need(manifest.security?.sandboxOnly===true,"adversarial tests must be sandbox-only");
   need(manifest.security?.secretScan===true,"secret scanning is mandatory");
