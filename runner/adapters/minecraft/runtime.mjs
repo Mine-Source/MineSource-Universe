@@ -98,7 +98,8 @@ function sanitizeClientEvents(actors) {
 }
 
 export function parseBridgeMetrics(response,pluginName) {
-  const line=String(response||"").split(/\r?\n/).find(value=>value.includes("MSQA|METRICS|"+pluginName+"|"));
+  const expected=("MSQA|METRICS|"+pluginName+"|").toLowerCase();
+  const line=String(response||"").split(/\r?\n/).find(value=>value.toLowerCase().includes(expected));
   if(!line) throw new Error("Bukkit QA bridge metrics unavailable for "+pluginName+": "+String(response));
   const parts=line.trim().split("|");
   if(parts.length<5||parts[0]!=="MSQA"||parts[1]!=="METRICS") throw new Error("Invalid QA metrics response: "+line);
@@ -142,6 +143,8 @@ export function validateRuntimeManifest(manifest) {
     if(!provider.name||!provider.jarPath||!/^[a-f0-9]{64}$/i.test(String(provider.sha256||"")))
       errors.push("Every support plugin requires name, jarPath and pinned SHA-256.");
   }
+  if(!/^[A-Za-z0-9_.-]{1,64}$/.test(String(manifest.plugin?.name||"")))
+    errors.push("Plugin name must be a single safe Bukkit plugin identifier for runtime metrics.");
   const profiles=execution.actors||[];
   const roles=new Set(profiles.map(a=>a.role));
   for(const role of ["console","admin","issuer","target","bystander","player"])
