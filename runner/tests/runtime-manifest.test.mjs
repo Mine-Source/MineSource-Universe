@@ -2,22 +2,42 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { validateRuntimeManifest } from "../adapters/minecraft/runtime.mjs";
 
-const platforms=["Paper","Spigot"].map(name=>({name,required:true,serverJarPath:name+".jar",serverJarSha256:"b".repeat(64)}));
-const baseActors=["console","admin","issuer","target","bystander","player"].map((role,i)=>({id:"actor"+i,role}));
+const platforms=["Paper","Spigot"].map(name=>({
+  name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
+  javaVersion:21,javaExecutable:"java",serverJarPath:name+".jar",serverJarSha256:"b".repeat(64)
+}));
+const baseActors=["console","admin","issuer","target","bystander","player"].map((role,i)=>({
+  id:"actor"+i,role,permissions:[],deniedPermissions:[]
+}));
+const baseExecution={
+  actors:baseActors,
+  permissionBridgeJarPath:"bridge.jar",
+  permissionBridgeSha256:"c".repeat(64),
+  permissionBridgeApiVersion:"1.21.11-R0.1-SNAPSHOT",
+  timeouts:{startupSeconds:120,stepSeconds:30,scenarioSeconds:180,shutdownSeconds:20}
+};
+const scenarios=[{id:"smoke",required:true,stateChanges:false,steps:[{id:"wait",actor:"actor1",action:"wait",durationMs:1}],
+  assertions:["actor-connected:actor1"]}];
+
 test("runtime manifest requires both Paper and Spigot server hashes",()=>{
   const result=validateRuntimeManifest({platforms:platforms.slice(0,1),execution:{actors:[]}});
   assert.ok(result.some(e=>e.includes("Spigot")));
 });
 test("runtime manifest requires console/admin/issuer/target/bystander/player roles",()=>{
-  const result=validateRuntimeManifest({platforms,execution:{actors:baseActors.filter(a=>a.role!=="target")}});
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors:baseActors.filter(a=>a.role!=="target")},scenarios});
   assert.ok(result.some(e=>e.includes("target")));
 });
 test("runtime manifest accepts pinned Paper and Spigot plus privacy actors",()=>{
-  const result=validateRuntimeManifest({platforms,execution:{actors:baseActors},scenarios:[{id:"smoke",required:true,assertions:[]}]});
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,scenarios});
   assert.deepEqual(result,[]);
 });
 test("runtime manifest rejects duplicate normalized usernames",()=>{
-  const actors=[...baseActors,{id:"actor-0",role:"player"}];
-  const result=validateRuntimeManifest({platforms,execution:{actors},scenarios:[{id:"smoke",required:true,assertions:[]}]});
+  const actors=[...baseActors,{id:"actor-0",role:"player",permissions:[]}];
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors},scenarios});
   assert.ok(result.some(e=>e.includes("collide")));
+});
+test("runtime manifest requires bridge SHA and executable assertions",()=>{
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,permissionBridgeSha256:"bad"},scenarios:[{...scenarios[0],assertions:[]}]});
+  assert.ok(result.some(e=>e.includes("permissionBridgeSha256")));
+  assert.ok(result.some(e=>e.includes("no assertions")));
 });
