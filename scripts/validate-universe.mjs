@@ -25,6 +25,7 @@ for (const plugin of catalog.plugins || []) {
   }
 }
 
+const template = readJson("templates/production-assurance.json");
 const schema = readJson("schemas/production-assurance.schema.json");
 const reportSchema = readJson("schemas/assurance-report.schema.json");
 const runnerSchema = readJson("schemas/runner-v2-manifest.schema.json");
@@ -41,7 +42,6 @@ for (const required of ["Paper", "Spigot"]) {
 }
 if (runnerSchema.$schema !== schema.$schema || runnerSchema.properties?.runnerContract?.const !== 2 || !runnerSchema.$defs?.scenario) errors.push("Runner v2 compatibility schema is incomplete or uses a different dialect");
 if (reportSchema.$schema !== schema.$schema || !reportSchema.required?.includes("subject") || !reportSchema.required?.includes("evidence")) errors.push("Assurance report schema is incomplete or uses a different dialect");
-const template = readJson("templates/production-assurance.json");
 if (template.schemaVersion !== 1 || !template.inventory || !template.runtime || !Array.isArray(template.scenarios)) errors.push("Template does not satisfy the manifest contract");
 
 if (errors.length) {
