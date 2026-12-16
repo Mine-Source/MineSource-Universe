@@ -109,26 +109,62 @@ export class EphemeralMinecraftServer {
     return await this.rcon.send(String(command));
   }
   async stop(timeoutMs=20000) {
-    if(this.stopping) return;
+    if(this.stopping) return this.stopResult;
     this.stopping=true;
-    try { if(this.rcon) await this.rcon.send("stop"); } catch {}
     const proc=this.process;
+    let forcedKill=false;
+    let shutdownError=null;
+    try {
+      if(this.rcon && proc && proc.exitCode===null && proc.signalCode===null)
+        await this.rcon.send("stop");
+    } catch(error) {
+      shutdownError=String(error?.message||error);
+    }
+
+    const alive=()=>Boolean(proc && proc.exitCode===null && proc.signalCode===null);
     const waitExit=async ms=>{
-      if(!proc||proc.exitCode!==null||proc.signalCode!==null) return;
+      if(!alive()) return;
       const controller=new AbortController();
       try {
-        await Promise.race([new Promise(resolve=>proc.once("exit",resolve)),delay(ms,undefined,{signal:controller.signal})]);
+        await Promise.race([
+          new Promise(resolve=>proc.once("exit",resolve)),
+          delay(ms,undefined,{signal:controller.signal})
+        ]);
       } catch {} finally { controller.abort(); }
     };
-    if(proc&&proc.exitCode===null&&proc.signalCode===null) {
+
+    if(alive()) {
       await waitExit(timeoutMs);
-      if(proc.exitCode===null&&proc.signalCode===null) { proc.kill("SIGTERM"); await waitExit(5000); }
-      if(proc.exitCode===null&&proc.signalCode===null) proc.kill("SIGKILL");
+      if(alive()) {
+        forcedKill=true;
+        try { proc.kill("SIGTERM"); } catch(error) { shutdownError=shutdownError||String(error?.message||error); }
+        await waitExit(5000);
+      }
+      if(alive()) {
+        try { proc.kill("SIGKILL"); } catch(error) { shutdownError=shutdownError||String(error?.message||error); }
+        await waitExit(3000);
+      }
     }
-    try { if(this.rcon) await this.rcon.end(); } catch {}
+
+    try { if(this.rcon) await this.rcon.end(); } catch(error) {
+      shutdownError=shutdownError||String(error?.message||error);
+    }
     this.rcon=null;
     if(this.logStream) await new Promise(resolve=>this.logStream.end(resolve));
-    return {exitCode:proc?.exitCode??null,signal:proc?.signalCode??null,logFile:this.logFile,log:this.logText};
+
+    this.stopResult={
+      graceful:!forcedKill && !shutdownError && (!proc || proc.exitCode===0),
+      forcedKill,
+      alive:alive(),
+      exitCode:proc?.exitCode??null,
+      signal:proc?.signalCode??null,
+      shutdownError,
+      logFile:this.logFile,
+      log:this.logText
+    };
+    if(this.stopResult.alive)
+      throw new Error("Ephemeral "+this.options.platform+" server could not be terminated after SIGKILL.");
+    return this.stopResult;
   }
   async cleanup() {
     await this.stop();
