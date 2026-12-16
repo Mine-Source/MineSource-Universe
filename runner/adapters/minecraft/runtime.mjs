@@ -49,7 +49,11 @@ export function validateRuntimeManifest(manifest) {
     }
   }
 
-  const profiles=manifest.execution?.actors||[];
+  const execution=manifest.execution||{};
+  if(!execution.permissionBridgeJarPath) errors.push("permissionBridgeJarPath is required.");
+  if(!/^[a-f0-9]{64}$/i.test(String(execution.permissionBridgeSha256||""))) errors.push("permissionBridgeSha256 must be a pinned SHA-256.");
+  if(!execution.permissionBridgeApiVersion) errors.push("permissionBridgeApiVersion is required.");
+  const profiles=execution.actors||[];
   const roles=new Set(profiles.map(a=>a.role));
   for(const role of ["console","admin","issuer","target","bystander","player"])
     if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
@@ -117,6 +121,11 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
   const pluginJar=resolvePluginArtifact(manifest,options.pluginJar);
   const pluginHash=fileSha256(pluginJar);
+  const bridgeJar=path.resolve(manifest.execution.permissionBridgeJarPath);
+  if(!fs.existsSync(bridgeJar)) throw new Error("QA permission bridge JAR missing: "+bridgeJar);
+  const bridgeHash=fileSha256(bridgeJar);
+  if(bridgeHash.toLowerCase()!==manifest.execution.permissionBridgeSha256.toLowerCase())
+    throw new Error("QA permission bridge SHA-256 mismatch.");
   const outputDir=path.resolve(options.outputDir||"production-assurance");
   fs.mkdirSync(outputDir,{recursive:true});
   const report=createReport(
@@ -138,7 +147,10 @@ export async function runMinecraftMatrix(manifest, options={}) {
       serverJarSha256:platform.serverJarSha256,
       pluginJar,
       pluginName:manifest.plugin.name,
-      startupTimeoutSeconds:manifest.execution.timeouts.startupSeconds
+      startupTimeoutSeconds:manifest.execution.timeouts.startupSeconds,
+      supportPluginJars:[bridgeJar],
+      supportPluginNames:["MineSourceQABridge"],
+      java:platform.javaExecutable||"java"
     });
     const actors=new Map();
     const platformStart=Date.now();
@@ -160,6 +172,26 @@ export async function runMinecraftMatrix(manifest, options={}) {
         });
         await client.connect(manifest.execution.timeouts.startupSeconds*1000);
         actors.set(profile.id,client);
+      }
+
+      for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
+        const username=idForActor(profile.id);
+        await server.command((profile.operator===true?"op ":"deop ")+username);
+        for(const permission of profile.permissions||[]) {
+          if(permission==="*"&&profile.operator===true) continue;
+          if(!/^[A-Za-z0-9._:-]{1,128}$/.test(permission))
+            throw new Error("Invalid permission in actor profile "+profile.id+": "+permission);
+          const response=String(await server.command("msqa perm "+username+" "+permission+" true"));
+          if(!response.includes("MSQA|PERM|"+username+"|"+permission+"|true"))
+            throw new Error("Failed to grant real Bukkit permission "+permission+" to "+profile.id+": "+response);
+        }
+        for(const permission of profile.deniedPermissions||[]) {
+          if(!/^[A-Za-z0-9._:-]{1,128}$/.test(permission))
+            throw new Error("Invalid denied permission in actor profile "+profile.id+": "+permission);
+          const response=String(await server.command("msqa perm "+username+" "+permission+" false"));
+          if(!response.includes("MSQA|PERM|"+username+"|"+permission+"|false"))
+            throw new Error("Failed to revoke real Bukkit permission "+permission+" from "+profile.id+": "+response);
+        }
       }
 
       const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
