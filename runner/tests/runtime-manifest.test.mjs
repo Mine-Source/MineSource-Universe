@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, runSyntheticLoadProfile } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -95,4 +95,32 @@ test("missing performance data blocks the platform gate",()=>{
   const result=evaluatePerformanceDelta("Spigot",{}, {},{maxTickIntervalDeltaP95Ms:5});
   assert.equal(result.passed,false);
   assert.match(result.error,/unavailable/);
+});
+
+test("synthetic load profile dispatches the declared command across the selected players",async()=>{
+  const calls=[];
+  const actors=new Map([
+    ["one",{connected:true,command:async(command)=>{calls.push(["one",command]);}}],
+    ["two",{connected:true,command:async(command)=>{calls.push(["two",command]);}}]
+  ]);
+  const result=await runSyntheticLoadProfile({
+    id:"load-smoke",players:2,actorIds:["one","two"],command:"/help",
+    durationSeconds:1,actionsPerSecond:4
+  },actors);
+  assert.equal(result.passed,true);
+  assert.equal(result.errors,0);
+  assert.ok(result.dispatched>=3);
+  assert.deepEqual(new Set(calls.map(x=>x[1])),new Set(["/help"]));
+  assert.ok(calls.some(x=>x[0]==="one"));
+  assert.ok(calls.some(x=>x[0]==="two"));
+});
+test("synthetic load profile rejects unknown actors and unbounded dispatch budgets",async()=>{
+  await assert.rejects(()=>runSyntheticLoadProfile({
+    id:"missing-actor",players:1,actorIds:["ghost"],command:"/help",
+    durationSeconds:1,actionsPerSecond:1
+  },new Map()),/unavailable synthetic actor/);
+  await assert.rejects(()=>runSyntheticLoadProfile({
+    id:"unbounded",players:1,actorIds:["one"],command:"/help",
+    durationSeconds:3600,actionsPerSecond:1000
+  },new Map([["one",{connected:true,command:async()=>{}}]])),/100000 dispatch safety budget/);
 });
