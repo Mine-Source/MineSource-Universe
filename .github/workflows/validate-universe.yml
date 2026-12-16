@@ -1,0 +1,27 @@
+name: Validate Universe
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: universe-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate catalog, schema and template
+        run: node scripts/validate-universe.mjs
+      - name: Validate JSON syntax
+        run: |
+          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','templates/production-assurance.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
