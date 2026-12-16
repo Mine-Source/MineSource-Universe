@@ -44,16 +44,22 @@ function verifyJava(java,expectedMajor) {
   return {...parsed,binary:java};
 }
 
-function writeJunit(report,file) {
+export function writeJunit(report,file) {
   const escapeXml=value=>String(value??"").replace(/[&<>"']/g,c=>({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"
   }[c]));
   const cases=report.checks.map(check=>{
     const title=escapeXml(check.id);
-    return check.status==="passed"
-      ? '<testcase classname="MineSource.Assurance" name="'+title+'"/>'
-      : '<testcase classname="MineSource.Assurance" name="'+title+'"><failure message="'+escapeXml(check.status)+'">'+
-        escapeXml(check.details||check.status)+'</failure></testcase>';
+    if(check.status==="passed")
+      return '<testcase classname="MineSource.Assurance" name="'+title+'"/>';
+    if(check.status==="skipped")
+      return '<testcase classname="MineSource.Assurance" name="'+title+'"><skipped message="skipped">'+
+        escapeXml(check.details||"Not executed")+'</skipped></testcase>';
+    if(check.status==="blocked")
+      return '<testcase classname="MineSource.Assurance" name="'+title+'"><failure type="blocked" message="blocked">'+
+        escapeXml(check.details||"Blocked by missing prerequisite")+'</failure></testcase>';
+    return '<testcase classname="MineSource.Assurance" name="'+title+'"><failure type="failure" message="failed">'+
+      escapeXml(check.details||"Failed")+'</failure></testcase>';
   }).join("");
   const failures=report.checks.filter(c=>c.status==="failed"||c.status==="blocked").length;
   const skipped=report.checks.filter(c=>c.status==="skipped").length;
@@ -381,7 +387,33 @@ export async function runMinecraftMatrix(manifest, options={}) {
       for(const client of actors.values()) {
         try { await client.disconnect("QA platform teardown"); } catch {}
       }
-      try { await server.stop(manifest.execution.timeouts.shutdownSeconds*1000); } catch {}
+      let shutdownResult=null;
+      let shutdownError=null;
+      try {
+        shutdownResult=await server.stop(manifest.execution.timeouts.shutdownSeconds*1000);
+        if(!shutdownResult?.graceful) {
+          scenarioFailure=true;
+          report.checks.push({
+            id:"runtime."+platform.name+".shutdown",
+            status:"failed",required:true,evidence:"pending",
+            details:"Server did not exit gracefully: "+JSON.stringify(shutdownResult)
+          });
+        } else {
+          report.checks.push({
+            id:"runtime."+platform.name+".shutdown",
+            status:"passed",required:true,evidence:"pending",
+            details:"Server exited cleanly."
+          });
+        }
+      } catch(error) {
+        shutdownError=String(error?.stack||error);
+        scenarioFailure=true;
+        report.checks.push({
+          id:"runtime."+platform.name+".shutdown",
+          status:"failed",required:true,evidence:"pending",
+          details:shutdownError
+        });
+      }
 
       const suffix=platform.name.toLowerCase();
       const logOutput=path.join(outputDir,suffix+"-server.log");
@@ -417,7 +449,8 @@ export async function runMinecraftMatrix(manifest, options={}) {
       for(const check of report.checks.filter(c=>
         c.id==="runtime."+platform.name+".startup"||
         c.id.startsWith("scenario."+platform.name+".")||
-        c.id==="runtime."+platform.name+".cleanup"
+        c.id==="runtime."+platform.name+".cleanup"||
+        c.id==="runtime."+platform.name+".shutdown"
       )) check.evidence=evidence.id;
 
       metrics.push({
@@ -438,13 +471,13 @@ export async function runMinecraftMatrix(manifest, options={}) {
   for(const provider of supportPlugins)
     recordFileEvidence(report,"support-"+provider.name.toLowerCase().replace(/[^a-z0-9-]/g,"-"),"artifact",provider.path);
 
+  for(const check of report.checks) check.details=redactText(check.details,manifest);
   const junitFile=path.join(outputDir,"junit.xml");
   writeJunit(report,junitFile);
   recordFileEvidence(report,"junit-xml","junit",junitFile);
 
   finalizeReport(report,requiredEvidence);
   const reportFile=path.join(outputDir,"production-assurance-report.json");
-  for(const check of report.checks) check.details=redactText(check.details,manifest);
   fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+"\n");
   if(report.status!=="PASSED"||scenarioFailure)
     throw Object.assign(new Error("Minecraft matrix did not pass; see "+reportFile),{report});
