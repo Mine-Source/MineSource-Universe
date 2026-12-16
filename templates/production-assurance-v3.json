@@ -8,7 +8,7 @@
     "module": "server"
   },
   "artifact": {
-    "path": "target/*.jar",
+    "path": "target/replace-me.jar",
     "descriptor": "src/main/resources/plugin.yml",
     "sameArtifactAcrossPlatforms": true
   },
@@ -20,7 +20,8 @@
       "javaVersion": 21,
       "required": true,
       "serverJarPath": "artifacts/paper.jar",
-      "serverJarSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      "serverJarSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "javaExecutable": "java"
     },
     {
       "name": "Spigot",
@@ -29,7 +30,8 @@
       "javaVersion": 21,
       "required": true,
       "serverJarPath": "artifacts/spigot.jar",
-      "serverJarSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      "serverJarSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "javaExecutable": "java"
     }
   ],
   "inventory": {
@@ -99,7 +101,10 @@
       "failOnMissingAssertions": true,
       "failOnCleanupFailure": true,
       "failOnSkippedRequired": true
-    }
+    },
+    "permissionBridgeJarPath": "runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar",
+    "permissionBridgeSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "permissionBridgeApiVersion": "1.21.11-R0.1-SNAPSHOT"
   },
   "messagePolicies": [],
   "scenarios": [],
