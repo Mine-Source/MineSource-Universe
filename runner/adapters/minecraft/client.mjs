@@ -17,6 +17,9 @@ export class SyntheticMinecraftClient {
     bot.on("messagestr",message=>record("chat",message));
     bot.on("actionBar",message=>record("actionbar",message?.toString?.()??message));
     bot.on("title",title=>record("title",title));
+    bot.on("bossBarCreated",bar=>record("bossbar",bar?.title?.toString?.()??bar?.title??"",{action:"created",entityId:bar?.entityId??null}));
+    bot.on("bossBarUpdated",bar=>record("bossbar",bar?.title?.toString?.()??bar?.title??"",{action:"updated",entityId:bar?.entityId??null}));
+    bot.on("bossBarDeleted",bar=>record("bossbar",bar?.title?.toString?.()??bar?.title??"",{action:"deleted",entityId:bar?.entityId??null}));
     bot.on("kicked",reason=>record("kick",reason));
     bot.on("end",reason=>{this.connected=false;record("disconnect",reason);});
     bot.on("error",error=>record("client-error",error?.message||error));
