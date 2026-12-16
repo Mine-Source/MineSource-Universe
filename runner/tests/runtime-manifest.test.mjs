@@ -1,6 +1,9 @@
 import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, runSyntheticLoadProfile } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -123,4 +126,22 @@ test("synthetic load profile rejects unknown actors and unbounded dispatch budge
     id:"unbounded",players:1,actorIds:["one"],command:"/help",
     durationSeconds:3600,actionsPerSecond:1000
   },new Map([["one",{connected:true,command:async()=>{}}]])),/100000 dispatch safety budget/);
+});
+
+test("optional missing providers are explicitly skipped while required providers block",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"msqa-providers-"));
+  try {
+    const optional=resolveSupportPlugins([{name:"OptionalClaims",jarPath:path.join(dir,"claims.jar"),required:false,sha256:"0".repeat(64)}]);
+    assert.equal(optional.all[0].available,false);
+    assert.deepEqual(optional.active,[]);
+    assert.throws(()=>resolveSupportPlugins([{name:"RequiredVault",jarPath:path.join(dir,"vault.jar"),required:true,sha256:"0".repeat(64)}]),/Required support plugin JAR missing/);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+test("support providers are only installed after exact SHA-256 verification",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"msqa-providers-hash-"));
+  try {
+    const jar=path.join(dir,"provider.jar");
+    fs.writeFileSync(jar,"synthetic provider artifact");
+    assert.throws(()=>resolveSupportPlugins([{name:"Vault",jarPath:jar,required:true,sha256:"0".repeat(64)}]),/SHA-256 mismatch/);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
