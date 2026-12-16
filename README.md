@@ -47,4 +47,4 @@ El repositorio se está preparando como infraestructura común. La existencia de
 6. Ejecutar el workflow común y corregir todos los fallos.
 7. Publicar solo cuando todos los gates obligatorios estén aprobados y los artefactos correspondan al mismo commit.
 
-Consulta [la arquitectura](docs/architecture.md), [los niveles de prueba](docs/testing-levels.md), [la política de certificación](docs/release-gates.md) y [la operación](docs/operations.md).
+Consulta [la arquitectura](docs/architecture.md), [los niveles de prueba](docs/testing-levels.md), [la política de certificación](docs/release-gates.md) y [la operación](docs/operations.md), [el harness Minecraft](docs/minecraft-harness.md) y [cómo contribuir](docs/contribution.md).
