@@ -1134,6 +1134,14 @@
                 "type": "integer",
                 "minimum": 50,
                 "maximum": 1500
+              },
+              "lockId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,48}$"
+              },
+              "databasePath": {
+                "type": "string",
+                "pattern": "^plugins/[A-Za-z0-9_-]{1,48}/[A-Za-z0-9_./-]{1,180}\\.(db|sqlite|sqlite3)$"
               }
             }
           }
