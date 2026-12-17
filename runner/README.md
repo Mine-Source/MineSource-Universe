@@ -1,12 +1,12 @@
 # MineSource Universal Production Assurance Runner
 
-MineSource-Universe es el hogar permanente del motor de QA. Los plugins no mantienen copias divergentes: declaran un manifiesto v3 y escenarios/adaptadores de dominio; Universe mantiene el motor, los contratos, los adaptadores comunes y el formato de evidencia.
+MineSource-Universe es el repositorio fuente del kit de QA. El código se exporta como un paquete autocontenido que se copia a cada repositorio de plugin bajo `.github/minesource-assurance/`; así, cada proyecto ejecuta localmente la versión revisada del runner, sus contratos y adaptadores. Los manifiestos declaran inventario, escenarios y plataformas reales del plugin. Registra el commit fuente del kit para poder actualizarlo de forma reproducible.
 
 ## Estado de implementación
 
 Consultar [estado de implementación y gates](../docs/runner-implementation-status.md). El motor v3 ya contiene un validador fail-closed, ejecución de escenarios con timeout/cleanup, políticas de mensajes por audiencia y canal, descubrimiento estático de descriptores JAR, servidores Bukkit efímeros (Paper, Spigot y Purpur según la matriz declarada), jugadores sintéticos, puente Bukkit de QA, pruebas GUI declarativas, fuzzing de comandos, perfiles de carga y reportes normalizados con hashes.
 
-**Una suite verde del runner no certifica por sí sola los ocho plugins ni garantiza ausencia de defectos.** Antes de anunciar un plugin como listo para producción se exige una ejecución end-to-end con su JAR real y manifiesto completo en ambos servidores, además de sus adaptadores de dominio y evidencia.
+**Una suite verde del runner no certifica por sí sola los ocho plugins ni garantiza ausencia de defectos.** Antes de anunciar un plugin como listo para producción se exige una ejecución end-to-end con su JAR real, manifiesto completo y cada plataforma que el plugin declare como requerida, además de sus adaptadores de dominio y evidencia.
 
 ## Componentes implementados
 
@@ -23,7 +23,7 @@ El crawler solo intenta navegar por slots cuyos nombres internos aparecen en `al
 
 Por tanto, cada manifiesto debe incluir únicamente ítems de navegación previamente auditados en el plugin bajo prueba. No incluir botones de compra, confirmación, eliminación, ejecución, edición ni acciones desconocidas. Si no se puede demostrar externamente que un ítem es navegación inocua, excluirlo del allowlist y probarlo mediante un escenario explícito con fixture, precondiciones, postcondiciones y cleanup. El crawler no debe describirse como sandbox ni como garantía autónoma de solo lectura.
 
-## Uso local del motor
+## Exportar el kit para copiarlo a otros repositorios\n\nDesde la raíz de MineSource-Universe:\n\n    node scripts/export-assurance-kit.mjs\n\nEl kit aparece en `dist/minesource-assurance-kit/`. Copia su contenido a `.github/minesource-assurance/` del plugin destino y mueve los workflows incluidos a `.github/workflows/`. Consulta el `README.md` incluido en el kit para los pasos de integración.\n\n## Uso local del motor
 
 Desde la raíz del repositorio:
 
