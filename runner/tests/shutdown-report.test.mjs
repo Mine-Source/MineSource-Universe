@@ -111,3 +111,13 @@ test("failed startup removes its partially provisioned workspace",async()=>{
     fs.rmSync(dir,{recursive:true,force:true});
   }
 });
+
+
+test("ephemeral runtime pins its advertised fuzz target to loopback",async()=>{
+  const server=new EphemeralMinecraftServer({
+    platform:"Paper",serverJar:"/missing/server.jar",pluginJar:"/missing/plugin.jar",
+    host:"0.0.0.0"
+  });
+  await assert.rejects(()=>server.start(),/server JAR missing/);
+  assert.equal(server.options.host,"127.0.0.1");
+});
