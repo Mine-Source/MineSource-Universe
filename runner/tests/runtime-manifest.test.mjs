@@ -296,3 +296,26 @@ test("runtime manifest rejects SQLite fault paths with traversal segments",()=>{
     scenarios:[scenario],performance});
   assert.ok(result.some(error=>error.includes("existing database path inside plugins")));
 });
+
+
+test("runtime manifest accepts bounded loopback protocol fuzz scenarios",()=>{
+  const scenario={
+    id:"protocol-negative",required:true,stateChanges:false,
+    steps:[{id:"malformed-handshake-corpus",actor:"console",action:"protocol-fuzz",maxCases:6,timeoutMs:1000,intervalMs:100}],
+    assertions:["scenario-precondition:console"]
+  };
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+    scenarios:[scenario],performance});
+  assert.deepEqual(result,[]);
+});
+
+test("runtime manifest rejects protocol fuzzing from a player actor",()=>{
+  const scenario={
+    id:"protocol-negative",required:true,stateChanges:false,
+    steps:[{id:"malformed-handshake-corpus",actor:"actor1",action:"protocol-fuzz"}],
+    assertions:["scenario-precondition:actor1"]
+  };
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+    scenarios:[scenario],performance});
+  assert.ok(result.some(error=>error.includes("protocol-fuzz must use the console actor")));
+});
