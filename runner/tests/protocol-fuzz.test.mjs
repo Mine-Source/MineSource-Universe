@@ -39,6 +39,8 @@ test("protocol fuzzer exercises expanded malformed handshake corpus on loopback"
     assert.equal(result.passed, true);
     assert.equal(result.cases, 19);
     assert.equal(result.attempted, 19);
+    assert.equal(result.caseIds.length, 19);
+    assert.equal(new Set(result.caseIds).size, 19);
     assert.equal(received, 19);
     assert.ok(result.bytesSent > 18);
     assert.equal(result.loopbackOnly, true);
