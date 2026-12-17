@@ -81,6 +81,10 @@ async function sendLocalPayload(port, payload, timeoutMs, signal) {
     const timer = setTimeout(() => finish(new Error("Local protocol fuzz socket timed out.")), timeoutMs);
     const abort = () => finish(signal.reason || new Error("Protocol fuzz was cancelled."));
     signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
     socket.once("connect", () => {
       connected = true;
       socket.write(payload);
@@ -171,6 +175,7 @@ export async function runLocalProtocolFuzz(server, options = {}, context = {}) {
     .digest("hex");
   return {
     cases: cases.length,
+    caseIds: cases.map(entry => entry.id),
     attempted: selected.length,
     bytesSent,
     elapsedMs: Date.now() - startedAt,
