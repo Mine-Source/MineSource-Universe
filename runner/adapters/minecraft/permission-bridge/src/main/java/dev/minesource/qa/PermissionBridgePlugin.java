@@ -38,12 +38,18 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
     private volatile long lastTickNanos;
     private BukkitTask tickMonitor;
     private BukkitTask cpuMonitor;
+    private SqliteLockManager sqliteLockManager;
 
     @Override
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this);
         tickMonitor = Bukkit.getScheduler().runTaskTimer(this, this::recordTickInterval, 1L, 1L);
         cpuMonitor = Bukkit.getScheduler().runTaskTimer(this, this::recordProcessCpuLoad, 20L, 20L);
+        try {
+            sqliteLockManager = new SqliteLockManager(Bukkit.getWorldContainer().toPath());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not initialize sandboxed SQLite fault injector.", exception);
+        }
     }
 
     @EventHandler
@@ -156,6 +162,10 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
         }
         attachments.clear();
         permissionProfiles.clear();
+        if (sqliteLockManager != null) {
+            sqliteLockManager.close();
+            sqliteLockManager = null;
+        }
     }
 
     @Override
@@ -170,7 +180,7 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
         }
 
         String operation = args[0].toLowerCase(java.util.Locale.ROOT);
-        boolean serverOperation = operation.equals("createworld") || operation.equals("metrics") || operation.equals("info");
+        boolean serverOperation = operation.equals("createworld") || operation.equals("metrics") || operation.equals("info") || operation.equals("db-lock") || operation.equals("db-unlock");
         if (!serverOperation && args.length < 2) {
             sender.sendMessage("MSQA|ERROR|USAGE");
             return true;
@@ -276,6 +286,35 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
                 boolean success = player.teleport(world.getSpawnLocation());
                 sender.sendMessage("MSQA|TELEPORTED|" + player.getName() + "|" +
                     world.getName() + "|" + success);
+                return true;
+            }
+            case "db-lock" -> {
+                if (args.length != 3 || sqliteLockManager == null) {
+                    sender.sendMessage("MSQA|ERROR|DB_LOCK_USAGE");
+                    return true;
+                }
+                try {
+                    String database = sqliteLockManager.acquire(args[1], args[2]);
+                    sender.sendMessage("MSQA|DB_LOCK|" + args[1] + "|ACQUIRED");
+                } catch (Exception exception) {
+                    sender.sendMessage("MSQA|ERROR|DB_LOCK_FAILED|" +
+                        exception.getClass().getSimpleName());
+                }
+                return true;
+            }
+            case "db-unlock" -> {
+                if (args.length != 2 || sqliteLockManager == null ||
+                        !args[1].matches("[A-Za-z0-9_-]{1,48}")) {
+                    sender.sendMessage("MSQA|ERROR|DB_UNLOCK_USAGE");
+                    return true;
+                }
+                try {
+                    boolean released = sqliteLockManager.release(args[1]);
+                    sender.sendMessage("MSQA|DB_UNLOCK|" + args[1] + "|" + released);
+                } catch (Exception exception) {
+                    sender.sendMessage("MSQA|ERROR|DB_UNLOCK_FAILED|" +
+                        exception.getClass().getSimpleName());
+                }
                 return true;
             }
             case "perm" -> {
