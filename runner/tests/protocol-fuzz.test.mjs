@@ -140,3 +140,21 @@ test("protocol fuzzer aborts before opening a socket when its signal is already 
     await close(listener);
   }
 });
+
+test("protocol fuzzer treats a peer reset after malformed input as a parser outcome", async () => {
+  const { listener, runtime } = await fixture();
+  await close(listener);
+  const resetServer = net.createServer(socket => socket.on("data", () => socket.destroy()));
+  await new Promise((resolve, reject) => {
+    resetServer.once("error", reject);
+    resetServer.listen(runtime.options.port, "127.0.0.1", resolve);
+  });
+  try {
+    const result = await runLocalProtocolFuzz(runtime, { maxCases: 1, intervalMs: 50 });
+    assert.equal(result.passed, true);
+    assert.equal(result.cases, 1);
+    assert.equal(result.errors.length, 0);
+  } finally {
+    await close(resetServer);
+  }
+});
