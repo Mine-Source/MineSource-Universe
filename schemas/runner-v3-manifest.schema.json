@@ -1137,6 +1137,21 @@
               "databasePath": {
                 "type": "string",
                 "pattern": "^plugins/[A-Za-z0-9_-]{1,48}/[A-Za-z0-9_./-]{1,180}\\.(db|sqlite|sqlite3)$"
+              },
+              "maxCases": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 5000
+              },
+              "intervalMs": {
+                "type": "integer",
+                "minimum": 50,
+                "maximum": 1000
               }
             }
           }
