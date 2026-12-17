@@ -118,26 +118,43 @@ export async function provisionPaper({minecraftVersion,outputDir,userAgent}) {
   return {platform:"Paper",minecraftVersion,serverVersion:String(stable.id),channel:"STABLE",downloadUrl:download.url,...artifact};
 }
 
-function run(command,args,{cwd,timeoutMs=30*60*1000}={}) {
+function signalProcessTree(child,signal) {
+  if(!child.pid) return;
+  if(process.platform!=="win32") {
+    try { process.kill(-child.pid,signal); } catch(error) {
+      if(error.code!=="ESRCH") throw error;
+    }
+    return;
+  }
+  // Windows child.kill() does not terminate descendants. Use taskkill's tree mode.
+  const killer=spawn("taskkill",["/pid",String(child.pid),"/t","/f"],{stdio:"ignore",windowsHide:true});
+  killer.unref();
+}
+
+export function run(command,args,{cwd,timeoutMs=30*60*1000,killGraceMs=5000}={}) {
   return new Promise((resolve,reject)=>{
     const child=spawn(command,args,{cwd,stdio:["ignore","pipe","pipe"],windowsHide:true,detached:process.platform!=="win32"});
     let output="";
     const append=chunk=>{output=(output+String(chunk)).slice(-2_000_000);};
     child.stdout.on("data",append); child.stderr.on("data",append);
-    let settled=false;
+    let settled=false, timedOut=false, escalation;
     const timer=setTimeout(()=>{
       if(settled)return;
-      settled=true;
-      try { if(process.platform!=="win32"&&child.pid) process.kill(-child.pid,"SIGTERM"); else child.kill("SIGTERM"); } catch {}
-      setTimeout(()=>{try{if(child.exitCode===null) child.kill("SIGKILL");}catch{}},5000).unref();
-      reject(new Error(command+" timed out.\n"+output.slice(-20000)));
+      timedOut=true;
+      try { signalProcessTree(child,"SIGTERM"); } catch {}
+      escalation=setTimeout(()=>{
+        try { signalProcessTree(child,"SIGKILL"); } catch {}
+      },killGraceMs);
+      escalation.unref();
     },timeoutMs);
     child.once("error",error=>{
-      if(settled)return; settled=true; clearTimeout(timer); reject(new Error(command+" failed: "+error.message+"\n"+output));
+      if(settled)return; settled=true; clearTimeout(timer); clearTimeout(escalation);
+      reject(new Error(command+" failed: "+error.message+"\\n"+output));
     });
     child.once("close",(code,signal)=>{
-      if(settled)return; settled=true; clearTimeout(timer);
-      if(code!==0) reject(new Error(command+" exited with code "+code+" ("+signal+").\n"+output.slice(-20000)));
+      if(settled)return; settled=true; clearTimeout(timer); clearTimeout(escalation);
+      if(timedOut) reject(new Error(command+" timed out.\\n"+output.slice(-20000)));
+      else if(code!==0) reject(new Error(command+" exited with code "+code+" ("+signal+").\\n"+output.slice(-20000)));
       else resolve(output);
     });
   });
