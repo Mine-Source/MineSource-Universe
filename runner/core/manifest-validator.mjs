@@ -2,23 +2,24 @@ import { inspectDomainCoverage } from "./domain-profiles.mjs";
 import { syntheticUsername } from "./actors.mjs";
 export function inspectManifest(manifest) {
   const errors=[];
-  // Bound every attacker-controlled collection before deeper validation loops.
-  const arrayCaps=[
-    [/^execution\\.actors$/,65],
-    [/^execution\\.supportPlugins$/,64],
-    [/^execution\\.actors\\.\\d+\\.(permissions|deniedPermissions)$/,256],
-    [/^performance\\.loadProfiles$/,64],
-    [/^performance\\.loadProfiles\\.\\d+\\.actorIds$/,64],
-    [/^scenarios$/,500],
-    [/^scenarios\\.\\d+\\.(steps|assertions|cleanup|preconditions)$/,200],
-    [/^messagePolicies$/,500],
-    [/^messagePolicies\\.\\d+\\.(tests|allowedRecipients|requiredRecipients|forbiddenRecipients|channels)$/,200],
-    [/^inventory\\.[A-Za-z]+$/,500]
-  ];
+  const need=(condition,message)=>{if(!condition) errors.push(message);};
+  // Bound attacker-controlled arrays before deeper validation loops.
   const inspectArrays=(value,path="")=>{
     if(!value||typeof value!=="object") return;
     if(Array.isArray(value)) {
-      const cap=arrayCaps.find(([pattern])=>pattern.test(path))?.[1]??500;
+      const parts=path.split(".");
+      let cap=500;
+      if(path==="execution.actors") cap=65;
+      else if(path==="execution.supportPlugins") cap=64;
+      else if(parts[0]==="execution"&&parts[1]==="actors"&&parts.length===4&&["permissions","deniedPermissions"].includes(parts[3])) cap=256;
+      else if(path==="performance.loadProfiles") cap=64;
+      else if(parts[0]==="performance"&&parts[1]==="loadProfiles"&&parts.length===4&&parts[3]==="actorIds") cap=64;
+      else if(path==="scenarios") cap=500;
+      else if(parts[0]==="scenarios"&&parts.length===3&&["steps","assertions","cleanup","preconditions"].includes(parts[2])) cap=200;
+      else if(path==="messagePolicies") cap=500;
+      else if(parts[0]==="messagePolicies"&&parts.length===3&&["tests","allowedRecipients","requiredRecipients","forbiddenRecipients"].includes(parts[2])) cap=200;
+      else if(parts[0]==="messagePolicies"&&parts.length===3&&parts[2]==="channels") cap=16;
+      else if(parts[0]==="inventory"&&parts.length===2) cap=500;
       need(value.length<=cap,"Resource limit exceeded: "+path+" has "+value.length+" entries; maximum is "+cap);
       for(let i=0;i<value.length;i++) inspectArrays(value[i],path+"."+i);
       return;
@@ -26,7 +27,6 @@ export function inspectManifest(manifest) {
     for(const [key,child] of Object.entries(value)) inspectArrays(child,path?path+"."+key:key);
   };
   inspectArrays(manifest);
-  const need=(condition,message)=>{if(!condition) errors.push(message);};
   need(manifest.runnerContract===3,"runnerContract must be 3");
   need(manifest.schemaVersion===1,"schemaVersion must be 1");
   need(Boolean(manifest.plugin?.id&&manifest.plugin?.repository&&manifest.plugin?.domain),"plugin identity, repository and domain are required");
