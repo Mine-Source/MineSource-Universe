@@ -1,5 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 
+export const MAX_CLIENT_EVENT_TEXT_BYTES=1024;
+
 export class SyntheticMinecraftClient {
   constructor({host="127.0.0.1",port,username,version=false,role="player",maxEvents=20000}) {
     if(!port||!username) throw new Error("Synthetic client requires port and username.");
@@ -11,16 +13,33 @@ export class SyntheticMinecraftClient {
     this.connected=false;
     this.sequence=0;
     this.eventsDropped=0;
+    this.eventsTextTruncated=0;
   }
 
   recordEvent(channel,text,extra={}) {
+    const originalText=String(text??"");
+    const originalTextBytes=Buffer.byteLength(originalText,"utf8");
+    let boundedText=originalText;
+    const textTruncated=originalTextBytes>MAX_CLIENT_EVENT_TEXT_BYTES;
+    if(textTruncated) {
+      let bytes=0;
+      boundedText="";
+      for(const character of originalText) {
+        const characterBytes=Buffer.byteLength(character,"utf8");
+        if(bytes+characterBytes>MAX_CLIENT_EVENT_TEXT_BYTES) break;
+        boundedText+=character;
+        bytes+=characterBytes;
+      }
+      this.eventsTextTruncated++;
+    }
     const event={
       sequence:++this.sequence,
       at:Date.now(),
       actor:this.options.username,
       role:this.options.role,
       channel,
-      text:String(text??""),
+      text:boundedText,
+      ...(textTruncated?{textTruncated:true,originalTextBytes}:{}),
       ...extra
     };
     this.events.push(event);
