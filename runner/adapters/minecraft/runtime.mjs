@@ -671,6 +671,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
       });
       if(initialClientEventLoss>0) scenarioFailure=true;
 
+      let platformHalted=false;
       for(const scenario of manifest.scenarios.filter(s=>!s.platforms||s.platforms.includes(platform.name))) {
         const scenarioStarted=Date.now();
         const clientEventLossBefore=[...actors.values()].reduce((total,client)=>total+(client.eventsDropped||0)+(client.eventsTextTruncated||0),0);
@@ -684,6 +685,16 @@ export async function runMinecraftMatrix(manifest, options={}) {
         if(clientEventLossAfter>clientEventLossBefore) {
           result.status="failed";
           result.errors.push("Synthetic client event capture dropped or truncated evidence during this scenario.");
+        }
+        if(result.halted) {
+          platformHalted=true;
+          scenarioFailure=true;
+          report.checks.push({
+            id:"scenario."+platform.name+"."+scenario.id,
+            status:"failed",required:true,evidence:"pending",
+            details:(result.errors||[]).join("; ")||"Scenario halted because adapter work did not stop."
+          });
+          break;
         }
         if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
         let resourceMetrics;
@@ -735,6 +746,14 @@ export async function runMinecraftMatrix(manifest, options={}) {
         });
       }
     for(const profile of manifest.performance.loadProfiles||[]) {
+      if(platformHalted) {
+        report.checks.push({
+          id:"load-profile."+platform.name+"."+profile.id,
+          status:"blocked",required:true,evidence:"pending",
+          details:"Blocked because a prior adapter operation did not stop after cancellation."
+        });
+        continue;
+      }
       const loadStarted=Date.now();
       let loadResult;
       let loadStatus="passed";
