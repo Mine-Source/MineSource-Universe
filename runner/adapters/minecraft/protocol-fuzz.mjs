@@ -94,7 +94,7 @@ async function sendLocalPayload(port, payload, timeoutMs, signal) {
     socket.once("error", error => {
       // A reset after sending malformed input is a valid parser outcome.
       // Server health and fatal logs are checked separately after the corpus.
-      if (["ECONNRESET", "EPIPE"].includes(error.code)) finish();
+      if (connected && ["ECONNRESET", "EPIPE"].includes(error.code)) finish();
       else finish(error);
     });
   });
