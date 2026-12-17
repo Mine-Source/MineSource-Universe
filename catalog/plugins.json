@@ -46,9 +46,7 @@
       "name": "Source-Chat",
       "repository": "Mine-Source/Source-Chat",
       "platforms": [
-        "Paper",
-        "Spigot",
-        "Purpur"
+        "Paper"
       ],
       "role": "Chat, moderation and messaging",
       "assuranceManifest": ".github/qa/production-assurance.json",
@@ -59,9 +57,7 @@
       "name": "Source-Warp",
       "repository": "Mine-Source/Source-Warp",
       "platforms": [
-        "Paper",
-        "Spigot",
-        "Purpur"
+        "Paper"
       ],
       "role": "Teleportation, homes, warps and portals",
       "assuranceManifest": ".github/qa/production-assurance.json",
@@ -72,9 +68,7 @@
       "name": "Source-Games",
       "repository": "Mine-Source/Source-Games",
       "platforms": [
-        "Paper",
-        "Spigot",
-        "Purpur"
+        "Paper"
       ],
       "role": "Minigames and arena lifecycle",
       "assuranceManifest": ".github/qa/production-assurance.json",
@@ -85,9 +79,7 @@
       "name": "Source-Cosmetics",
       "repository": "Mine-Source/Source-Cosmetics",
       "platforms": [
-        "Paper",
-        "Spigot",
-        "Purpur"
+        "Paper"
       ],
       "role": "Cosmetics, collections and shop",
       "assuranceManifest": ".github/qa/production-assurance.json",
@@ -99,7 +91,6 @@
       "repository": "Mine-Source/Source-AnticheatVolt",
       "platforms": [
         "Paper",
-        "Spigot",
         "Velocity"
       ],
       "role": "Anti-cheat and proxy integration",
