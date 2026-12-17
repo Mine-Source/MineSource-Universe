@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import YAML from "yaml";
+
+const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const workflowsDir=path.join(repoRoot,".github","workflows");
+
+test("all GitHub Actions workflow files parse as valid unique-key YAML",()=>{
+  const files=fs.readdirSync(workflowsDir).filter(name=>name.endsWith(".yml")||name.endsWith(".yaml"));
+  assert.ok(files.length>0);
+  for(const name of files) {
+    const source=fs.readFileSync(path.join(workflowsDir,name),"utf8");
+    const document=YAML.parseDocument(source,{uniqueKeys:true,prettyErrors:true});
+    assert.deepEqual(document.errors,[],name+" has invalid YAML");
+    assert.ok(document.toJS()&&typeof document.toJS()==="object",name+" must contain a YAML mapping");
+  }
+});
+
+test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools hash",()=>{
+  const file=path.join(workflowsDir,"reusable-minecraft-production-assurance.yml");
+  const workflow=YAML.parse(fs.readFileSync(file,"utf8"));
+  const inputs=workflow.on.workflow_call.inputs;
+  for(const key of ["manifest_path","plugin_jar_path","minecraft_version","spigot_buildtools_sha256"])
+    assert.equal(inputs[key].required,true,key+" must be required");
+  assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Provision pinned stable Paper and Spigot")));
+  assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Run universal runtime assurance")));
+  assert.ok(workflow.jobs.assurance.steps.some(step=>step.uses==="actions/upload-artifact@v7"));
+});
+
+test("security workflow scans both runner languages",()=>{
+  const workflow=YAML.parse(fs.readFileSync(path.join(workflowsDir,"runner-security.yml"),"utf8"));
+  const jobs=Object.values(workflow.jobs);
+  assert.ok(jobs.some(job=>job.steps.some(step=>step.with?.languages==="javascript")));
+  assert.ok(jobs.some(job=>job.steps.some(step=>step.with?.languages==="java")));
+});
