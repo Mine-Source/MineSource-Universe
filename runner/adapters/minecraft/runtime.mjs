@@ -399,12 +399,18 @@ export function validateRuntimeManifest(manifest) {
     if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
       errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
-      if(!["console-command","player-command","player-chat","fuzz-command","gui-crawl","persistence-lock","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
+      if(!["console-command","player-command","player-chat","fuzz-command","gui-crawl","persistence-lock","protocol-fuzz","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
       if(step.actor!=="console"&&!actorIds.has(step.actor))
         errors.push(scenario.id+" references unknown actor "+step.actor);
       if(step.action==="console-command"&&step.actor!=="console")
         errors.push(scenario.id+" console-command must use the console actor.");
+      if(step.action==="protocol-fuzz") {
+        if(step.actor!=="console") errors.push(scenario.id+" protocol-fuzz must use the console actor.");
+        const limits=[["maxCases",1,64],["timeoutMs",100,5000],["intervalMs",50,1000]];
+        for(const [key,min,max] of limits) if(step[key]!==undefined&&(!Number.isInteger(step[key])||step[key]<min||step[key]>max))
+          errors.push(scenario.id+" protocol-fuzz "+key+" must be between "+min+" and "+max+".");
+      }
       if(step.action==="persistence-lock") {
         if(step.actor!=="console") errors.push(scenario.id+" persistence-lock must use the console actor.");
         if(!/^[A-Za-z0-9_-]{1,48}$/.test(String(step.lockId||"")))
