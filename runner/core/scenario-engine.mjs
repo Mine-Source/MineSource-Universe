@@ -31,10 +31,23 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
   const deadline=Date.now()+scenarioTimeout*1000;
   const scenarioController=new AbortController();
   const remaining=()=>Math.max(1,Math.ceil((deadline-Date.now())/1000));
-  const bounded=(promise,requested,label)=>withTimeout(
-    promise,Math.min(Number(requested||policy.stepTimeoutSeconds||30),remaining()),label,
-    error=>scenarioController.abort(error)
-  );
+  let activeOperation=null;
+  let activeOperationSettled=true;
+  const bounded=(promise,requested,label)=>{
+    const operation=Promise.resolve(promise);
+    activeOperation=operation;
+    activeOperationSettled=false;
+    operation.then(
+      ()=>{if(activeOperation===operation) activeOperationSettled=true;},
+      ()=>{if(activeOperation===operation) activeOperationSettled=true;}
+    );
+    return withTimeout(
+      operation,Math.min(Number(requested||policy.stepTimeoutSeconds||30),remaining()),label,
+      error=>scenarioController.abort(error)
+    ).finally(()=>{
+      if(activeOperation===operation&&activeOperationSettled) activeOperation=null;
+    });
+  };
 
   try {
     const scopedContext={...context,signal:scenarioController.signal,deadline};
@@ -80,10 +93,28 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
     fail(error);
   } finally {
     scenarioController.abort();
-    // Cleanup has its own budget and is always attempted even after scenario timeout.
+    // Never run cleanup concurrently with an adapter operation that ignored cancellation.
+    if(activeOperation&&!activeOperationSettled) {
+      const graceSeconds=Math.min(10,Math.max(0,Number(policy.cancellationGraceSeconds??2)));
+      if(graceSeconds>0) {
+        await Promise.race([
+          activeOperation.then(()=>{},()=>{}),
+          new Promise(resolve=>setTimeout(resolve,graceSeconds*1000))
+        ]);
+      }
+      if(!activeOperationSettled) {
+        const error=new Error("Active adapter operation did not stop after cancellation; cleanup was blocked to prevent concurrent world mutation.");
+        fail(error);
+        for(const action of scenario.cleanup||[])
+          result.cleanup.push({action,status:"blocked",error:error.message});
+        activeOperation=null;
+      }
+    }
+    // Cleanup has its own budget and is attempted only after active work has settled.
     const cleanupController=new AbortController();
     const cleanupContext={...context,signal:cleanupController.signal,deadline:Date.now()+(Number(policy.cleanupTimeoutSeconds)||20)*1000};
     for(const action of scenario.cleanup||[]) {
+      if(result.cleanup.some(entry=>entry.status==="blocked")) break;
       try {
         await withTimeout(
           adapter.cleanup(action,scenario,cleanupContext),
