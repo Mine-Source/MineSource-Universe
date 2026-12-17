@@ -24,8 +24,10 @@ test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools
   const workflow=YAML.parse(fs.readFileSync(file,"utf8"));
   const inputs=workflow.on.workflow_call.inputs;
   assert.equal(inputs.universe_ref,undefined,"copied runner must not depend on a central checkout");
-  for(const key of ["manifest_path","plugin_jar_path","minecraft_version","spigot_buildtools_sha256"])
+  for(const key of ["manifest_path","plugin_jar_path","minecraft_version"])
     assert.equal(inputs[key].required,true,key+" must be required");
+  assert.equal(inputs.spigot_buildtools_sha256.required,false,"Paper-only plugins must not need Spigot BuildTools");
+  assert.equal(inputs.spigot_buildtools_sha256.default,"");
   assert.ok(workflow.jobs.assurance.steps.some(step=>step["working-directory"]===".github/minesource-assurance"));
   assert.ok(!workflow.jobs.assurance.steps.some(step=>step.with?.repository==="Mine-Source/MineSource-Universe"),
     "workflow must execute the vendored runner rather than fetching a central repository");
@@ -52,6 +54,9 @@ test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools
   assert.ok(String(mavenBuild.if).includes("pom.xml"));
   assert.ok(String(gradleBuild.if).includes("gradlew"));
   assert.match(gradleBuild.run,/gradlew --no-daemon clean build/);
+  const paperOnly=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Provision Paper-only matrix"));
+  assert.ok(paperOnly,"Paper-only plugins must skip the Spigot build");
+  assert.match(paperOnly.run,/SPIGOT_REQUIRED/);
   assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Run universal runtime assurance")));
   assert.ok(workflow.jobs.assurance.steps.some(step=>step.uses==="actions/upload-artifact@v7"));
 });
