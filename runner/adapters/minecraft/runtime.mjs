@@ -863,6 +863,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
       const evidence=recordFileEvidence(report,"log-"+suffix,"serverLogs",logOutput);
       for(const check of report.checks.filter(c=>
         c.id==="runtime."+platform.name+".startup"||
+        c.id==="runtime."+platform.name+".client-event-integrity"||
         c.id.startsWith("scenario."+platform.name+".")||
         c.id.startsWith("load-profile."+platform.name+".")||
         c.id==="runtime."+platform.name+".cleanup"||
