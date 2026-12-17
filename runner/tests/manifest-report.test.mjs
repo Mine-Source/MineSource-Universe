@@ -73,3 +73,36 @@ test("normalized report refuses non-commit placeholders",()=>{
   finalizeReport(report);
   assert.throws(()=>toAssuranceReport(report,{}),/real 40-character Git commit SHA/);
 });
+
+
+test("assurance serializer refuses a forged PASSED status when a required check was skipped",()=>{
+  const report=createReport({
+    repository:"Mine-Source/Source-Test",
+    commit:"c".repeat(40),
+    artifactSha256:"d".repeat(64)
+  },{version:"0.1.0"});
+  report.evidence.push({id:"paper-log",name:"serverLogs",sha256:"a".repeat(64)});
+  addCheck(report,{id:"runtime.paper",status:"passed",evidence:"paper-log"});
+  addCheck(report,{id:"runtime.spigot",status:"skipped"});
+  finalizeReport(report);
+  assert.equal(report.status,"BLOCKED");
+  report.status="PASSED"; // Simulate a corrupted or caller-forged in-memory report.
+  const normalized=toAssuranceReport(report,{});
+  assert.equal(normalized.run.status,"blocked");
+  assert.equal(normalized.summary.skipped,1);
+});
+
+test("assurance serializer refuses a forged PASSED status with invalid evidence hash",()=>{
+  const report=createReport({
+    repository:"Mine-Source/Source-Test",
+    commit:"e".repeat(40),
+    artifactSha256:"f".repeat(64)
+  },{version:"0.1.0"});
+  report.evidence.push({id:"paper-log",name:"serverLogs",sha256:"not-a-hash"});
+  addCheck(report,{id:"runtime.paper",status:"passed",evidence:"paper-log"});
+  finalizeReport(report);
+  report.status="PASSED";
+  const normalized=toAssuranceReport(report,{});
+  assert.equal(normalized.run.status,"blocked");
+  assert.equal(normalized.summary.passed,1);
+});
