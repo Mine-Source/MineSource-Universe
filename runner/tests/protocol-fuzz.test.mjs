@@ -158,3 +158,13 @@ test("protocol fuzzer treats a peer reset after malformed input as a parser outc
     await close(resetServer);
   }
 });
+
+test("protocol fuzzer fails closed when the loopback listener refuses the connection", async () => {
+  const { listener, runtime } = await fixture();
+  await close(listener);
+  const result = await runLocalProtocolFuzz(runtime, { maxCases: 1, intervalMs: 50 });
+  assert.equal(result.passed, false);
+  assert.equal(result.cases, 0);
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0].error, /ECONNREFUSED|connect/i);
+});
