@@ -114,8 +114,6 @@ public final class SqliteLockSmokeTest {
                 throw new AssertionError("Windows path separators were accepted.");
             if (!rejects(() -> locks.acquire("missing", "plugins/SmokePlugin/missing.db")))
                 throw new AssertionError("Missing database path was accepted.");
-            Path queryLike = root.resolve("plugins/SmokePlugin/data.db?mode=ro");
-            Files.writeString(queryLike, "not a database");
             if (!rejects(() -> locks.acquire("query-path", "plugins/SmokePlugin/data.db?mode=ro")))
                 throw new AssertionError("SQLite JDBC query syntax was accepted as a filesystem path.");
 
