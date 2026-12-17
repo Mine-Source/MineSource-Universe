@@ -104,6 +104,13 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
           };
         }
         case "gui-crawl": return await crawlMinecraftGui(target,step,{signal});
+        case "persistence-lock": {
+          if(step.actor!=="console") throw new Error("persistence-lock is restricted to the server console.");
+          const response=String(await server.command("msqa db-lock "+step.lockId+" "+step.databasePath));
+          if(!response.includes("MSQA|DB_LOCK|"+step.lockId+"|ACQUIRED"))
+            throw new Error("SQLite lock injection failed: "+response);
+          return {locked:true,lockId:step.lockId};
+        }
         case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0,signal);
         case "close-window": return {closed:await target.closeWindow(signal)};
         case "wait":
@@ -236,6 +243,12 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
       const [kind,value]=String(action).split(":");
       if(kind==="disconnect-actor") await actor(value).disconnect();
       else if(kind==="console-command") await server.command(value);
+      else if(kind==="persistence-unlock") {
+        if(!/^[A-Za-z0-9_-]{1,48}$/.test(value)) throw new Error("Invalid persistence lock ID in cleanup.");
+        const response=String(await server.command("msqa db-unlock "+value));
+        if(!response.includes("MSQA|DB_UNLOCK|"+value+"|true"))
+          throw new Error("SQLite lock cleanup failed: "+response);
+      }
       else if(kind==="callback"&&context?.cleanup) await context.cleanup(value,scenario);
       else throw new Error("Unsupported cleanup action: "+action);
     }
