@@ -98,3 +98,40 @@ test("GUI item fingerprint is stable across NBT key order and ignores stack coun
   assert.equal(guiStateFingerprint({ title: "Menu", slots: [one] }),
     guiStateFingerprint({ title: " MENU ", slots: [two] }));
 });
+
+test("GUI crawler applies maxClicks to path replay clicks as well as discovery clicks", async () => {
+  let calls = 0;
+  const client = fixture();
+  const original = client.clickSlot;
+  client.clickSlot = async (...args) => { calls++; return original(...args); };
+  const result = await crawlMinecraftGui(client, {
+    rootCommand: "/menu", readOnlyNavigationOnly: true,
+    allowedItemNames: ["compass", "arrow", "barrier"],
+    maxStates: 10, maxDepth: 5, maxClicks: 2, waitMs: 50
+  });
+  assert.ok(calls <= 2, "all physical clickSlot calls must share the configured budget");
+  assert.equal(result.clicks, calls);
+  assert.equal(result.truncated, true);
+  assert.equal(result.passed, false);
+});
+
+test("GUI crawler never exceeds maxStates when a page exposes many navigation entries", async () => {
+  let current = null;
+  const client = {
+    connected: true,
+    command: async () => { current = { title: "Root", type: "chest", slots: [
+      { slot: 0, name: "compass" }, { slot: 1, name: "compass" },
+      { slot: 2, name: "compass" }, { slot: 3, name: "compass" }
+    ] }; },
+    getWindow: () => current,
+    closeWindow: async () => { current = null; },
+    clickSlot: async slot => { current = { title: "Page-" + slot, type: "chest", slots: [] }; }
+  };
+  const result = await crawlMinecraftGui(client, {
+    rootCommand: "/menu", readOnlyNavigationOnly: true, allowedItemNames: ["compass"],
+    maxStates: 2, maxDepth: 3, maxClicks: 20, waitMs: 50
+  });
+  assert.ok(result.states.length <= 2);
+  assert.equal(result.truncated, true);
+  assert.equal(result.passed, false);
+});
