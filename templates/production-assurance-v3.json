@@ -183,7 +183,9 @@
       "maxMsptDeltaP95": 2,
       "maxHeapDeltaMb": 128,
       "maxTaskLeakCount": 0,
-      "maxTickIntervalDeltaP95Ms": 5
+      "maxTickIntervalDeltaP95Ms": 5,
+      "maxGcCollectionsDelta": 100,
+      "maxProcessCpuLoadP95": 0.98
     },
     "warmupSeconds": 10
   },
