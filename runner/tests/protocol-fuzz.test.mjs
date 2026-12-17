@@ -34,12 +34,12 @@ test("protocol fuzzer exercises expanded malformed handshake corpus on loopback"
   const { listener, runtime } = await fixture({ onData: () => received++ });
   try {
     const result = await runLocalProtocolFuzz(runtime, {
-      maxCases: 18, timeoutMs: 500, intervalMs: 50, maxPayloadBytes: 4096
+      maxCases: 19, timeoutMs: 500, intervalMs: 50, maxPayloadBytes: 4096
     });
     assert.equal(result.passed, true);
-    assert.equal(result.cases, 18);
-    assert.equal(result.attempted, 18);
-    assert.equal(received, 18);
+    assert.equal(result.cases, 19);
+    assert.equal(result.attempted, 19);
+    assert.equal(received, 19);
     assert.ok(result.bytesSent > 18);
     assert.equal(result.loopbackOnly, true);
     assert.equal(result.bounded, true);
@@ -103,7 +103,7 @@ test("protocol fuzzer stops when the sandbox process has exited", async () => {
 test("protocol fuzzer refuses case counts beyond its unique corpus", async () => {
   const { listener, runtime } = await fixture();
   try {
-    await assert.rejects(() => runLocalProtocolFuzz(runtime, { maxCases: 19 }), /unique corpus cases/);
+    await assert.rejects(() => runLocalProtocolFuzz(runtime, { maxCases: 20 }), /unique corpus cases/);
   } finally {
     await close(listener);
   }
