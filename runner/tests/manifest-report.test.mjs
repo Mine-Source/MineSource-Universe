@@ -105,6 +105,8 @@ test("assurance serializer refuses a forged PASSED status with invalid evidence 
   const normalized=toAssuranceReport(report,{});
   assert.equal(normalized.run.status,"blocked");
   assert.equal(normalized.summary.passed,1);
+  assert.deepEqual(normalized.evidence,[]);
+  assert.ok(normalized.gates.some(g=>g.id==="evidence.integrity"));
 });
 
 
