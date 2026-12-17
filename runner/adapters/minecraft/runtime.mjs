@@ -802,6 +802,17 @@ export async function runMinecraftMatrix(manifest, options={}) {
         });
       }
 
+      if(shutdownResult?.logTruncated||shutdownResult?.logWriteError) {
+        scenarioFailure=true;
+        report.checks.push({
+          id:"runtime."+platform.name+".logs",
+          status:"failed",required:true,evidence:"pending",
+          details:shutdownResult.logTruncated
+            ?"Server log exceeded the bounded capture limit; the evidence is incomplete."
+            :"Server log could not be written completely: "+shutdownResult.logWriteError
+        });
+      }
+
       const suffix=platform.name.toLowerCase();
       const logOutput=path.join(outputDir,suffix+"-server.log");
       const rawServerLog=server.logFile&&fs.existsSync(server.logFile)
@@ -838,7 +849,8 @@ export async function runMinecraftMatrix(manifest, options={}) {
         c.id.startsWith("scenario."+platform.name+".")||
         c.id.startsWith("load-profile."+platform.name+".")||
         c.id==="runtime."+platform.name+".cleanup"||
-        c.id==="runtime."+platform.name+".shutdown"
+        c.id==="runtime."+platform.name+".shutdown"||
+        c.id==="runtime."+platform.name+".logs"
       )) check.evidence=evidence.id;
 
       metrics.push({
