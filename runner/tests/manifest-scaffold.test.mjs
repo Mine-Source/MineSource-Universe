@@ -42,3 +42,17 @@ test("manifest scaffold rejects unverified domain capabilities and platform name
     minecraftVersion:"1.21.11",artifactPath:"target/SourceCore.jar"
   }),/supported platform names/);
 });
+
+test("manifest scaffold inserts explicit TODO inventory for domain-specific surfaces",()=>{
+  const manifest=scaffoldManifest({
+    template,descriptor:{name:"SourceChat",descriptor:"plugin.yml",commands:[],permissions:[],dependencies:[]},
+    pluginId:"source-chat",repository:"Mine-Source/Source-Chat",domain:"chat",
+    capabilities:["private-messaging","public-channels","moderation","filters"],
+    platforms:["Paper"],minecraftVersion:"1.21.11",artifactPath:"target/SourceChat.jar"
+  });
+  for(const surface of ["messageSources","permissions","events","configuration"])
+    assert.ok(manifest.inventory[surface].length>0,surface+" must be scaffolded for its domain");
+  for(const id of ["private-message-routing","public-channel-routing","mute-and-bypass","offline-target","filter-abuse","rate-limit-budget"])
+    assert.ok(manifest.scenarios.some(scenario=>scenario.id===id),id);
+  assert.equal(inspectManifest(manifest).valid,false,"TODO placeholders must never certify a plugin");
+});
