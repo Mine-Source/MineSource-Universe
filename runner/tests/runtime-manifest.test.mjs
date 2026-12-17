@@ -62,6 +62,13 @@ test("artifact redaction matches message selectors case-insensitively and escape
   assert.doesNotMatch(output,/secret\.\*token/i);
   assert.match(output,/Password=\[REDACTED\]/);
   assert.match(output,/Bearer \[REDACTED\]/);
+test("artifact redaction cannot reinsert matched secrets through replacement tokens in policy IDs",()=>{
+  const manifest={messagePolicies:[{id:"$&",contentPattern:"super-secret-value"}]};
+  const output=redactText("super-secret-value",manifest);
+  assert.equal(output,"[REDACTED:$&]");
+  assert.doesNotMatch(output,/super-secret-value/);
+});
+
 });
 
 -$\u0027",contentPattern:"super-secret-value"}]};
