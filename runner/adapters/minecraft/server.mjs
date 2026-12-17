@@ -7,6 +7,25 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 function sha256(file) { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); }
+const MAX_SERVER_LOG_BYTES=64*1024*1024;
+export function appendServerLog(server,chunk,maxBytes=MAX_SERVER_LOG_BYTES) {
+  const bytes=Buffer.isBuffer(chunk)?chunk:Buffer.from(String(chunk));
+  server.logText=(server.logText+bytes.toString("utf8")).slice(-8*1024*1024);
+  if(!server.logStream||server.logWriteError||server.logBytes>=maxBytes) {
+    if(server.logBytes>=maxBytes) server.logTruncated=true;
+    return;
+  }
+  const bounded=bytes.subarray(0,Math.max(0,maxBytes-server.logBytes));
+  if(bounded.length) {
+    try {
+      server.logStream.write(bounded);
+      server.logBytes+=bounded.length;
+    } catch(error) {
+      server.logWriteError=String(error?.message||error);
+    }
+  }
+  if(bounded.length<bytes.length) server.logTruncated=true;
+}
 export async function reserveLocalPorts(count=2) {
   if(!Number.isInteger(count)||count<1||count>16) throw new Error("Port reservation count must be between 1 and 16.");
   const servers=[];
@@ -47,6 +66,7 @@ export class EphemeralMinecraftServer {
     this.options=options; this.process=null; this.rcon=null; this.logFile=null;
     this.logStream=null; this.logText=""; this.directory=null; this.stopping=false; this.processError=null;
     this.processSpawned=false; this.processClosed=false;
+    this.logBytes=0; this.logTruncated=false; this.logWriteError=null;
   }
 
   async start() {
@@ -102,15 +122,12 @@ export class EphemeralMinecraftServer {
     ].join("\n"));
     this.logFile=path.join(this.directory,"server.log");
     this.logStream=fs.createWriteStream(this.logFile,{flags:"a"});
+    this.logStream.on("error",error=>{ this.logWriteError=String(error?.message||error); });
     const args=[...javaArgs,"-Xms512M","-Xmx2G","-XX:+UseG1GC",
       "-XX:StartFlightRecording=filename="+path.join(this.directory,"server.jfr")+",settings=profile,dumponexit=true,maxsize=128m",
       "-jar",serverName,"--nogui"];
     this.process=spawn(java,args,{cwd:this.directory,stdio:["ignore","pipe","pipe"],windowsHide:true});
-    const append=chunk=>{
-      const value=String(chunk);
-      this.logText=(this.logText+value).slice(-8*1024*1024);
-      this.logStream.write(value);
-    };
+    const append=chunk=>appendServerLog(this,chunk);
     this.process.stdout.on("data",append);
     this.process.stderr.on("data",append);
     this.process.once("spawn",()=>{ this.processSpawned=true; });
@@ -190,7 +207,10 @@ export class EphemeralMinecraftServer {
       shutdownError=shutdownError||String(error?.message||error);
     }
     this.rcon=null;
-    if(this.logStream) await new Promise(resolve=>this.logStream.end(resolve));
+    if(this.logStream) await new Promise(resolve=>this.logStream.end(error=>{
+      if(error) this.logWriteError=String(error?.message||error);
+      resolve();
+    }));
 
     this.stopResult={
       graceful:!forcedKill && !shutdownError && (!proc || proc.exitCode===0),
@@ -200,7 +220,10 @@ export class EphemeralMinecraftServer {
       signal:proc?.signalCode??null,
       shutdownError,
       logFile:this.logFile,
-      log:this.logText
+      log:this.logText,
+      logBytes:this.logBytes,
+      logTruncated:this.logTruncated,
+      logWriteError:this.logWriteError
     };
     if(this.stopResult.alive)
       throw new Error("Ephemeral "+this.options.platform+" server could not be terminated after SIGKILL.");
