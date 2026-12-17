@@ -21,7 +21,7 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 | Poka-Yoke coverage | Implementado como gate | Cada dimensión obligatoria debe estar enlazada a escenario requerido o tener exención no aplicable justificada (mínimo 20 caracteres). No certifica que una prueba cubra todos los casos internos de esa dimensión |
 | Reportes y procedencia | Implementado | JSON conforme al schema Universe, JUnit, logs/client events redactados, métricas, JFR si se genera y SHA-256 |
 | Perfiles por dominio | Contrato implementado | Chat/economy/warp/games/cosmetics/admin/core/anticheat; cada plugin debe aportar inventario y escenarios concretos |
-| CI de Universe | Implementado | Schema AJV, catálogo, compilación del puente, smoke SQLite, autopruebas y npm audit alto/crítico. La última auditoría también reportó 8 vulnerabilidades moderadas; no son bloqueantes por el umbral actual y requieren triage separado |
+| CI de Universe | Implementado | Schema AJV, catálogo, compilación del puente, smoke SQLite, autopruebas y npm audit alto/crítico. npm audit reportó 0 vulnerabilidades en la última validación del HEAD verificado |
 | CodeQL | Workflow añadido | Analiza JavaScript y puente Java del runner; el resultado debe consultarse para el SHA exacto |
 
 ## Qué sigue bloqueado antes de hablar de certificación
