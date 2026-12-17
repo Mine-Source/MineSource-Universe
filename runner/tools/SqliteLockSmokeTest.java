@@ -171,6 +171,8 @@ public final class SqliteLockSmokeTest {
                 ? "MSQA_SQLITE_SYMLINK_ESCAPE_PASS"
                 : "MSQA_SQLITE_SYMLINK_ESCAPE_SKIP: OS permissions do not allow symlink creation");
             System.out.println("MSQA_SQLITE_CORRUPTION_REJECTION_PASS");
+            System.out.println("MSQA_SQLITE_INTERRUPTED_TRANSACTION_ROLLBACK_PASS");
+            System.out.println("MSQA_SQLITE_JDBC_PATH_REJECTION_PASS");
             System.out.println("MSQA_SQLITE_LOCK_SMOKE_PASS");
         } finally {
             try (var files = Files.walk(root)) {
