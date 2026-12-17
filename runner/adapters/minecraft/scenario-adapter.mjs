@@ -21,19 +21,22 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
     return value;
   };
   const observations=new Map();
+  const consoleEvents=[];
+  let activeScenarioId=null;
 
   return {
     async prepare(scenario,context) {
       const starts=new Map();
       for(const [id,value] of actors) starts.set(id,value.sequence||value.snapshot().at(-1)?.sequence||0);
       const consoleOffset=server.logFile&&fs.existsSync(server.logFile)?fs.statSync(server.logFile).size:0;
-      observations.set(scenario.id,{startedAt:Date.now(),starts,consoleStart:String(server.logText||""),consoleOffset});
+      activeScenarioId=scenario.id;
+      observations.set(scenario.id,{startedAt:Date.now(),starts,consoleStart:String(server.logText||""),consoleOffset,consoleEventStart:consoleEvents.length});
       if(context?.beforeScenario) await context.beforeScenario(scenario);
     },
     async execute(step) {
       const target=actor(step.actor);
       switch(step.action) {
-        case "console-command": return await server.command(step.command);
+        case "console-command": { const response=String(await server.command(step.command)); consoleEvents.push({scenarioId:activeScenarioId,recipientId:"server-console",recipientRole:"console",channel:"console",text:response}); return response; }
         case "player-command": return await target.command(step.command,step.waitMs??500);
         case "player-chat": return await target.chat(step.message,step.waitMs??350);
         case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0);
@@ -93,8 +96,11 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
           const startLog=baseline?.consoleStart||"";
           freshLog=String(server.logText||"").slice(startLog.length);
         }
+        for(const event of consoleEvents.slice(baseline?.consoleEventStart??consoleEvents.length)) {
+          if(event.scenarioId===scenario.id) events.push(event);
+        }
         for(const line of freshLog.split(/\r?\n/)) if(line)
-          events.push({recipientId:"server-console",recipientRole:"console",channel:"console",text:line});
+          events.push({recipientId:"server-process-log",recipientRole:"console",channel:"log",text:line});
         return evaluateMessageDelivery(policy,events);
       }
       if(kind==="message-received"||kind==="message-not-received") {
