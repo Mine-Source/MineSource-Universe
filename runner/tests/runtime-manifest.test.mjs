@@ -145,3 +145,9 @@ test("support providers are only installed after exact SHA-256 verification",()=
     assert.throws(()=>resolveSupportPlugins([{name:"Vault",jarPath:jar,required:true,sha256:"0".repeat(64)}]),/SHA-256 mismatch/);
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
+
+test("runtime manifest reports unusable synthetic actor IDs without throwing",()=>{
+  const actors=[...baseActors,{id:"___---",role:"player",permissions:[]}];
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:{...baseExecution,actors},scenarios,performance});
+  assert.ok(result.some(error=>error.includes("Invalid synthetic actor ID")));
+});
