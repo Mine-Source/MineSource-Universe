@@ -108,6 +108,7 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
         for(const action of scenario.cleanup||[])
           result.cleanup.push({action,status:"blocked",error:error.message});
         activeOperation=null;
+        result.halted=true;
       }
     }
     // Cleanup has its own budget and is attempted only after active work has settled.
