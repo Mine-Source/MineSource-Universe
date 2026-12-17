@@ -220,7 +220,7 @@ test("required runtime scenarios must cover every platform declared required by 
 });
 test("required scenarios can target only the platforms the plugin actually supports",()=>{
   const result=validateRuntimeManifest({
-    plugin:{name:"Test"},platforms:platforms.slice(0,1),execution:baseExecution,
+    artifact,plugin:{name:"Test"},platforms:platforms.slice(0,1),execution:baseExecution,
     scenarios:[{...scenarios[0],platforms:["Paper"]}],performance
   });
   assert.deepEqual(result,[]);
