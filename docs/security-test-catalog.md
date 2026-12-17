@@ -17,7 +17,7 @@ Todas las pruebas se realizan en un entorno efímero, sobre código/artefactos p
 | Persistencia/chaos (pendiente) | DB corrupta/solo lectura, disco lleno, migración o commit interrumpido, reinicio durante escritura | Fail-closed, rollback/compensación y recovery verificable |
 | Classloading | Dependencia opcional ausente, versión incompatible y orden de carga distinto | Degradación segura sin linkage error |
 | Lifecycle | Disable/reload/restart/logout/world unload durante async/task | Sin task/listener/entity/thread leak; callback seguro |
-| Protocolo (pendiente) | Paquetes truncados, campos extremos, versión no soportada, jitter/replay | Rechazo/limitación sin crash ni corrupción |
+| Protocolo (inicial) | Corpus pequeño de handshakes malformados contra 127.0.0.1 del servidor efímero; sin destinos externos y con presupuestos estrictos | El servidor no se cae ni emite errores fatales; cierre/rechazo controlado. No sustituye packet replay, fuzz de estados ni flood tests |
 | Anticheat (pendiente) | Corpus de movimiento legítimo/abusivo y latencia controlada | Métricas FP/FN y sanciones desactivadas durante calibración |
 
 ## Gates de seguridad
