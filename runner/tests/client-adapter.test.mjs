@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import net from "node:net";
-import { SyntheticMinecraftClient } from "../adapters/minecraft/client.mjs";
+import { MAX_CLIENT_EVENT_TEXT_BYTES, SyntheticMinecraftClient } from "../adapters/minecraft/client.mjs";
 
 test("synthetic client event buffer stays bounded and records dropped evidence",()=>{
   const client=new SyntheticMinecraftClient({port:25565,username:"MSQguest",maxEvents:100});
@@ -39,4 +39,15 @@ test("failed synthetic player startup releases the Mineflayer bot reference",asy
   await assert.rejects(()=>client.connect(5000),/ECONNREFUSED|connect/i);
   assert.equal(client.connected,false);
   assert.equal(client.bot,null);
+});
+
+test("synthetic client event text is UTF-8 bounded and records truncation",()=>{
+  const client=new SyntheticMinecraftClient({port:25565,username:"MSQguest",maxEvents:100});
+  const original="😀".repeat(1000);
+  const event=client.recordEvent("chat",original);
+  assert.equal(event.textTruncated,true);
+  assert.equal(event.originalTextBytes,Buffer.byteLength(original,"utf8"));
+  assert.ok(Buffer.byteLength(event.text,"utf8")<=MAX_CLIENT_EVENT_TEXT_BYTES);
+  assert.equal(client.eventsTextTruncated,1);
+  assert.equal(client.snapshot()[0].text,event.text);
 });
