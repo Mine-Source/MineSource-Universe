@@ -140,7 +140,7 @@ export class SyntheticMinecraftClient {
       title:String(window.title||""),
       type:window.type,
       slots:(window.slots||[]).map((item,slot)=>item?{
-        slot,name:item.name,count:item.count,displayName:item.displayName,customName:item.customName
+        slot,name:item.name,count:item.count,type:item.type,metadata:item.metadata,displayName:item.displayName,customName:item.customName,nbt:item.nbt??null
       }:null)
     };
   }
