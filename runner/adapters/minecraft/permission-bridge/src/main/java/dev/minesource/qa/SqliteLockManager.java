@@ -38,7 +38,7 @@ public final class SqliteLockManager implements AutoCloseable {
         } catch (InvalidPathException exception) {
             throw new IllegalArgumentException("Invalid SQLite database path.", exception);
         }
-        if (relative.isAbsolute() || relativePath.contains("\\\\") ||
+        if (relative.isAbsolute() || relativePath.contains("\\") ||
                 relativePath.startsWith("/") || relativePath.contains(":"))
             throw new IllegalArgumentException("SQLite database path must be relative to the ephemeral server.");
         for (Path part : relative) {
