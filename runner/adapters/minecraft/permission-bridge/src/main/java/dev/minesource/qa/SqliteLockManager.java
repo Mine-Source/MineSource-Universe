@@ -1,0 +1,93 @@
+package dev.minesource.qa;
+
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Holds bounded SQLite write locks for persistence-failure tests on disposable plugin data.
+ * Paths are restricted to existing database files beneath the ephemeral server's plugins folder.
+ */
+public final class SqliteLockManager implements AutoCloseable {
+    private final Path serverRoot;
+    private final Map<String, Connection> activeLocks = new LinkedHashMap<>();
+    private static final int MAX_LOCKS = 8;
+
+    public SqliteLockManager(Path serverRoot) throws Exception {
+        this.serverRoot = serverRoot.toRealPath();
+        Class.forName("org.sqlite.JDBC");
+    }
+
+    public synchronized String acquire(String lockId, String relativePath) throws Exception {
+        if (lockId == null || !lockId.matches("[A-Za-z0-9_-]{1,48}"))
+            throw new IllegalArgumentException("Invalid SQLite lock ID.");
+        if (activeLocks.containsKey(lockId))
+            throw new IllegalStateException("SQLite lock ID is already active.");
+        if (activeLocks.size() >= MAX_LOCKS)
+            throw new IllegalStateException("SQLite QA lock limit reached.");
+        Path relative;
+        try {
+            relative = Path.of(relativePath);
+        } catch (InvalidPathException exception) {
+            throw new IllegalArgumentException("Invalid SQLite database path.", exception);
+        }
+        if (relative.isAbsolute() || relativePath == null || relativePath.contains("\\") ||
+                relativePath.startsWith("/") || relativePath.contains(":"))
+            throw new IllegalArgumentException("SQLite database path must be relative to the ephemeral server.");
+        for (Path part : relative) {
+            if (part.toString().equals("..") || part.toString().equals("."))
+                throw new IllegalArgumentException("SQLite database path traversal is not allowed.");
+        }
+        if (relative.getNameCount() < 3 || !relative.getName(0).toString().equals("plugins"))
+            throw new IllegalArgumentException("SQLite test paths must be inside plugins/<plugin>/.");
+        String filename = relative.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (!(filename.endsWith(".db") || filename.endsWith(".sqlite") || filename.endsWith(".sqlite3")))
+            throw new IllegalArgumentException("SQLite test target must use .db, .sqlite or .sqlite3.");
+        Path candidate = serverRoot.resolve(relative).normalize();
+        if (!candidate.startsWith(serverRoot) || !Files.isRegularFile(candidate))
+            throw new IllegalArgumentException("SQLite database must be an existing regular file inside the sandbox.");
+        Path database = candidate.toRealPath();
+        if (!database.startsWith(serverRoot))
+            throw new IllegalArgumentException("SQLite database symlinks may not escape the sandbox.");
+
+        Connection connection = null;
+        try {
+            connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA busy_timeout=0");
+                statement.execute("BEGIN IMMEDIATE");
+            }
+            activeLocks.put(lockId, connection);
+            return database.toString();
+        } catch (Exception exception) {
+            if (connection != null) {
+                try { connection.close(); } catch (Exception ignored) { }
+            }
+            throw exception;
+        }
+    }
+
+    public synchronized boolean release(String lockId) throws Exception {
+        Connection connection = activeLocks.remove(lockId);
+        if (connection == null) return false;
+        connection.close();
+        return true;
+    }
+
+    public synchronized int activeCount() {
+        return activeLocks.size();
+    }
+
+    @Override
+    public synchronized void close() {
+        for (Connection connection : activeLocks.values()) {
+            try { connection.close(); } catch (Exception ignored) { }
+        }
+        activeLocks.clear();
+    }
+}
