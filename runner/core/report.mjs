@@ -65,6 +65,13 @@ function mapGateStatus(status) {
 }
 
 export function toAssuranceReport(report,environment={}) {
+  // Recompute the gate from actual checks and hash-verified evidence instead
+  // of trusting a mutable status field supplied by a caller.
+  const verified={...report,summary:{...report.summary},checks:[...(report.checks||[])],evidence:[...(report.evidence||[])]};
+  const originallyClaimedPassed=report.status==="PASSED";
+  finalizeReport(verified,report.missingEvidence||[]);
+  if(!originallyClaimedPassed||verified.status!=="PASSED") verified.status="BLOCKED";
+  report=verified;
   const commit=String(report.subject?.commit||"");
   if(!/^[a-f0-9]{40}$/i.test(commit))
     throw new Error("A real 40-character Git commit SHA is required to publish an assurance report.");
