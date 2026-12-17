@@ -34,11 +34,6 @@ on:
         required: false
         default: 'Mine-Source QA https://github.com/Mine-Source'
         type: string
-      universe_ref:
-        description: Immutable Universe tag or reviewed branch to use for this assurance run.
-        required: false
-        default: 'main'
-        type: string
     outputs:
       tested_commit:
         description: Exact calling plugin commit tested.
@@ -74,12 +69,6 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
-      - name: Checkout central Universe runner
-        uses: actions/checkout@v7
-        with:
-          repository: Mine-Source/MineSource-Universe
-          ref: ${{ inputs.universe_ref }}
-          path: .minesource-universe
       - name: Require exactly one supported plugin build system
         shell: bash
         run: |
@@ -106,8 +95,8 @@ jobs:
           echo "path=$(realpath "$PLUGIN_JAR_PATH")" >> "$GITHUB_OUTPUT"
       - name: Install runner dependencies and audit them
         run: |
-          npm install --prefix .minesource-universe/runner --ignore-scripts --no-audit --no-fund
-          npm audit --prefix .minesource-universe/runner --audit-level=high
+          npm install --prefix .github/minesource-assurance/runner --ignore-scripts --no-audit --no-fund
+          npm audit --prefix .github/minesource-assurance/runner --audit-level=high
       - name: Provision pinned stable Paper and Spigot servers
         shell: bash
         env:
@@ -120,7 +109,7 @@ jobs:
             exit 1
           fi
           BUILDTOOLS_MAX_BYTES=134217728
-          BUILDTOOLS_TMP=$(mktemp "$GITHUB_WORKSPACE/.minesource-universe/BuildTools.jar.XXXXXX")
+          BUILDTOOLS_TMP=$(mktemp "$GITHUB_WORKSPACE/.github/minesource-assurance/BuildTools.jar.XXXXXX")
           trap 'rm -f "$BUILDTOOLS_TMP"' EXIT
           curl --fail --location --silent --show-error \
             --proto '=https' --proto-redir '=https' --max-redirs 3 \
@@ -133,12 +122,12 @@ jobs:
             exit 1
           fi
           printf '%s  %s\n' "$BUILDTOOLS_SHA256" "$BUILDTOOLS_TMP" | sha256sum --check --status
-          mv "$BUILDTOOLS_TMP" .minesource-universe/BuildTools.jar
+          mv "$BUILDTOOLS_TMP" .github/minesource-assurance/BuildTools.jar
           trap - EXIT
-          node .minesource-universe/runner/tools/provision-servers.mjs \
+          node .github/minesource-assurance/runner/tools/provision-servers.mjs \
             "$MINECRAFT_VERSION" \
-            "$GITHUB_WORKSPACE/.minesource-universe/runtime-artifacts" \
-            "$GITHUB_WORKSPACE/.minesource-universe/BuildTools.jar" \
+            "$GITHUB_WORKSPACE/.github/minesource-assurance/runtime-artifacts" \
+            "$GITHUB_WORKSPACE/.github/minesource-assurance/BuildTools.jar" \
             "$BUILDTOOLS_SHA256"
       - name: Build and hash the test-only Bukkit bridge
         shell: bash
@@ -148,7 +137,7 @@ jobs:
         run: |
           API_VERSION="$PAPER_API_VERSION"
           if [ -z "$API_VERSION" ]; then API_VERSION="${MINECRAFT_VERSION}-R0.1-SNAPSHOT"; fi
-          node .minesource-universe/runner/tools/build-permission-bridge.mjs "$API_VERSION"
+          node .github/minesource-assurance/runner/tools/build-permission-bridge.mjs "$API_VERSION"
       - name: Prepare an ephemeral runtime manifest from verified artifacts
         id: manifest
         shell: bash
@@ -162,9 +151,9 @@ jobs:
           test -f "$MANIFEST_PATH" || { echo "Missing v3 manifest: $MANIFEST_PATH" >&2; exit 1; }
           test -f "$PLUGIN_JAR" || { echo "Resolved plugin JAR is missing." >&2; exit 1; }
           PLUGIN_SHA=$(sha256sum "$PLUGIN_JAR" | awk '{print $1}')
-          ARTIFACT_DIR="$GITHUB_WORKSPACE/.minesource-universe/runtime-artifacts"
+          ARTIFACT_DIR="$GITHUB_WORKSPACE/.github/minesource-assurance/runtime-artifacts"
           LOCK="$ARTIFACT_DIR/servers.lock.json"
-          BRIDGE="$GITHUB_WORKSPACE/.minesource-universe/runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar"
+          BRIDGE="$GITHUB_WORKSPACE/.github/minesource-assurance/runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar"
           BRIDGE_SHA=$(sha256sum "$BRIDGE" | awk '{print $1}')
           PAPER_PATH=$(jq -r '.paper.path' "$LOCK")
           PAPER_SHA=$(jq -r '.paper.sha256' "$LOCK")
@@ -174,7 +163,7 @@ jobs:
           SPIGOT_BUILD=$(jq -r '.spigot.serverVersion' "$LOCK")
           API_VERSION="$PAPER_API_VERSION"
           if [ -z "$API_VERSION" ]; then API_VERSION="${MINECRAFT_VERSION}-R0.1-SNAPSHOT"; fi
-          MANIFEST_OUT="$GITHUB_WORKSPACE/.minesource-universe/runtime-manifest.json"
+          MANIFEST_OUT="$GITHUB_WORKSPACE/.github/minesource-assurance/runtime-manifest.json"
           jq \
             --arg paperPath "$PAPER_PATH" --arg paperSha "$PAPER_SHA" --arg paperBuild "$PAPER_BUILD" \
             --arg spigotPath "$SPIGOT_PATH" --arg spigotSha "$SPIGOT_SHA" --arg spigotBuild "$SPIGOT_BUILD" \
@@ -184,13 +173,13 @@ jobs:
             "$MANIFEST_PATH" > "$MANIFEST_OUT"
           echo "path=$MANIFEST_OUT" >> "$GITHUB_OUTPUT"
       - name: Validate v3 manifest and inventory
-        working-directory: .minesource-universe
+        working-directory: .github/minesource-assurance
         env:
           MANIFEST_PATH: ${{ steps.manifest.outputs.path }}
         run: node runner/cli.mjs validate "$MANIFEST_PATH"
       - name: Run universal runtime assurance on Paper and Spigot
         id: runtime
-        working-directory: .minesource-universe
+        working-directory: .github/minesource-assurance
         env:
           MANIFEST_PATH: ${{ steps.manifest.outputs.path }}
           PLUGIN_JAR: ${{ steps.plugin.outputs.path }}
