@@ -80,3 +80,21 @@ test("GUI state fingerprint ignores volatile item counts", () => {
   const two = guiStateFingerprint({ title: " MENU ", slots: [{ slot: 1, name: "PAPER", count: 64 }] });
   assert.equal(one, two);
 });
+
+test("GUI state fingerprint detects changed item type and action NBT", () => {
+  const original = { slot: 1, name: "paper", type: 339, metadata: 0,
+    nbt: { value: { display: { value: { Name: { value: "Open" } } } } } };
+  const changedType = { ...original, type: 340 };
+  const changedAction = { ...original, nbt: { value: { display: { value: { Name: { value: "Delete" } } } } } };
+  assert.notEqual(guiStateFingerprint({ title: "Menu", slots: [original] }),
+    guiStateFingerprint({ title: "Menu", slots: [changedType] }));
+  assert.notEqual(guiStateFingerprint({ title: "Menu", slots: [original] }),
+    guiStateFingerprint({ title: "Menu", slots: [changedAction] }));
+});
+
+test("GUI item fingerprint is stable across NBT key order and ignores stack count", () => {
+  const one = { slot: 1, name: "paper", type: 339, count: 1, nbt: { a: 1, b: { c: 2 } } };
+  const two = { slot: 1, name: "PAPER", type: 339, count: 64, nbt: { b: { c: 2 }, a: 1 } };
+  assert.equal(guiStateFingerprint({ title: "Menu", slots: [one] }),
+    guiStateFingerprint({ title: " MENU ", slots: [two] }));
+});
