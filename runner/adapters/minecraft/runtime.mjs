@@ -308,16 +308,23 @@ export function validateRuntimeManifest(manifest) {
   if(!/^[a-f0-9]{64}$/i.test(String(manifest.artifact?.sha256||"")))
     errors.push("artifact.sha256 must pin the exact plugin JAR bytes.");
   const platforms=manifest.platforms||[];
-  for(const name of ["Paper","Spigot"]) {
-    const p=platforms.find(x=>x.name===name&&x.required===true);
-    if(!p) errors.push("Required platform config missing: "+name);
-    else {
-      if(!p.serverJarPath) errors.push(name+" serverJarPath is required for ephemeral runtime");
-      if(!/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||""))) errors.push(name+" requires a pinned serverJarSha256");
-      if(!p.minecraftVersion||!p.serverVersion) errors.push(name+" Minecraft and server versions must be pinned");
-      if(!Number.isInteger(p.javaVersion)||p.javaVersion<17) errors.push(name+" must declare a supported Java version.");
-      if(!p.javaExecutable) errors.push(name+" must declare javaExecutable.");
+  const supportedRuntimePlatforms=new Set(["Paper","Spigot","Purpur"]);
+  const requiredPlatforms=platforms.filter(p=>p.required===true);
+  if(requiredPlatforms.length===0) errors.push("At least one required Bukkit runtime platform must be declared.");
+  const platformNames=new Set();
+  for(const p of platforms) {
+    if(platformNames.has(p.name)) errors.push("Duplicate platform config: "+p.name);
+    platformNames.add(p.name);
+    if(p.required!==true) continue;
+    if(!supportedRuntimePlatforms.has(p.name)) {
+      errors.push("Required platform is not supported by the Minecraft runtime adapter: "+p.name);
+      continue;
     }
+    if(!p.serverJarPath) errors.push(p.name+" serverJarPath is required for ephemeral runtime");
+    if(!/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||""))) errors.push(p.name+" requires a pinned serverJarSha256");
+    if(!p.minecraftVersion||!p.serverVersion) errors.push(p.name+" Minecraft and server versions must be pinned");
+    if(!Number.isInteger(p.javaVersion)||p.javaVersion<17) errors.push(p.name+" must declare a supported Java version.");
+    if(!p.javaExecutable) errors.push(p.name+" must declare javaExecutable.");
   }
 
   const execution=manifest.execution||{};
@@ -403,12 +410,13 @@ export function validateRuntimeManifest(manifest) {
     if(!Array.isArray(scenario.assertions)||scenario.assertions.length===0) errors.push(scenario.id+" has no assertions");
     if(scenario.stateChanges===true&&(!Array.isArray(scenario.cleanup)||scenario.cleanup.length===0))
       errors.push(scenario.id+" changes state but has no cleanup");
-    if(scenario.required!==false&&Array.isArray(scenario.platforms)&&
-      !["Paper","Spigot"].every(name=>scenario.platforms.includes(name)))
-      errors.push(scenario.id+" is required but must run on both Paper and Spigot.");
-    if(scenario.required!==false&&!Array.isArray(scenario.platforms)&&
-      !["Paper","Spigot"].every(name=>platforms.some(platform=>platform.name===name&&platform.required===true)))
-      errors.push(scenario.id+" cannot claim required coverage without both Paper and Spigot runtime targets.");
+    if(scenario.required!==false&&Array.isArray(scenario.platforms)) {
+      const requiredNames=requiredPlatforms.map(platform=>platform.name);
+      for(const name of requiredNames) if(!scenario.platforms.includes(name))
+        errors.push(scenario.id+" is required but omits required runtime platform "+name+".");
+      for(const name of scenario.platforms) if(!requiredNames.includes(name))
+        errors.push(scenario.id+" targets undeclared or optional runtime platform "+name+".");
+    }
     if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
       errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
@@ -503,8 +511,8 @@ export function validateRuntimeManifest(manifest) {
         errors.push(policy.id+" is not asserted by scenario "+id);
       else if(scenario.required===false)
         errors.push(policy.id+" message-routing scenario "+id+" must be required.");
-      else if(Array.isArray(scenario.platforms)&&!["Paper","Spigot"].every(name=>scenario.platforms.includes(name)))
-        errors.push(policy.id+" routing scenario "+id+" must run on both Paper and Spigot.");
+      else if(Array.isArray(scenario.platforms)&&requiredPlatforms.some(platform=>!scenario.platforms.includes(platform.name)))
+        errors.push(policy.id+" routing scenario "+id+" must run on every required runtime platform.");
     }
   }
   errors.push(...assessPokaYokeCoverage(manifest).errors);
@@ -576,7 +584,7 @@ export async function runMinecraftMatrix(manifest, options={}) {
   const metrics=[];
   let scenarioFailure=highDiscoveryFindings.length>0;
 
-  const matrix=manifest.platforms.filter(p=>p.required===true&&["Paper","Spigot"].includes(p.name));
+  const matrix=manifest.platforms.filter(p=>p.required===true&&["Paper","Spigot","Purpur"].includes(p.name));
   for(const platform of matrix) {
     const server=new EphemeralMinecraftServer({
       platform:platform.name,
@@ -927,10 +935,10 @@ export async function runMinecraftMatrix(manifest, options={}) {
   finalizeReport(report,requiredEvidence);
   const reportFile=path.join(outputDir,"production-assurance-report.json");
   const normalizedReport=toAssuranceReport(report,{
-    platform:"Paper + Spigot",
-    serverVersion:manifest.platforms.filter(p=>p.required&&["Paper","Spigot"].includes(p.name))
+    platform:matrix.map(p=>p.name).join(" + "),
+    serverVersion:matrix
       .map(p=>p.name+" "+p.minecraftVersion+" / "+p.serverVersion).join("; "),
-    javaVersion:manifest.platforms.filter(p=>p.required&&["Paper","Spigot"].includes(p.name))
+    javaVersion:matrix
       .map(p=>p.name+" Java "+p.javaVersion).join("; ")
   });
   fs.writeFileSync(reportFile,JSON.stringify(normalizedReport,null,2)+"\n");
