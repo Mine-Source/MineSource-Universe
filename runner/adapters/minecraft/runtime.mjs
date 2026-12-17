@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { spawnSync } from "node:child_process";
 import { EphemeralMinecraftServer, fileSha256 } from "./server.mjs";
-import { SyntheticMinecraftClient } from "./client.mjs";
+import { SyntheticMinecraftClient, MAX_TOTAL_CLIENT_EVENTS } from "./client.mjs";
 import { createMinecraftScenarioAdapter } from "./scenario-adapter.mjs";
 import { executeScenario } from "../../core/scenario-engine.mjs";
 import { createReport, addCheck, recordFileEvidence, finalizeReport, toAssuranceReport } from "../../core/report.mjs";
@@ -21,6 +21,12 @@ function resolvePluginArtifact(manifest, cliPath) {
 }
 
 const idForActor = syntheticUsername;
+export const MAX_RUNTIME_ACTORS=65;
+export function clientEventBufferLimit(playerActorCount) {
+  if(!Number.isInteger(playerActorCount)||playerActorCount<1||playerActorCount>MAX_RUNTIME_ACTORS-1)
+    throw new Error("Synthetic player actor count must be between 1 and "+(MAX_RUNTIME_ACTORS-1)+".");
+  return Math.max(100,Math.floor(MAX_TOTAL_CLIENT_EVENTS/playerActorCount));
+}
 export function parseJavaMajor(output) {
   const text=String(output??"");
   const match=text.match(/version\s+"([^"]+)"/i)||text.match(/openjdk\s+(\d+(?:\.\d+)?)/i);
@@ -325,6 +331,8 @@ export function validateRuntimeManifest(manifest) {
   if(!/^[A-Za-z0-9_.-]{1,64}$/.test(String(manifest.plugin?.name||"")))
     errors.push("Plugin name must be a single safe Bukkit plugin identifier for runtime metrics.");
   const profiles=execution.actors||[];
+  if(profiles.length>MAX_RUNTIME_ACTORS)
+    errors.push("Runtime supports at most "+MAX_RUNTIME_ACTORS+" total actors (including console) to bound server and client resources.");
   const roles=new Set(profiles.map(a=>a.role));
   for(const role of ["console","admin","issuer","target","bystander","player"])
     if(!roles.has(role)) errors.push("Runtime actor role required: "+role);
@@ -597,12 +605,15 @@ export async function runMinecraftMatrix(manifest, options={}) {
       );
       metrics.push({platform:platform.name,stage:"bridge",...bridgeInfo});
 
-      for(const profile of manifest.execution.actors.filter(a=>a.role!=="console")) {
+      const playerActorProfiles=manifest.execution.actors.filter(a=>a.role!=="console");
+      const maxEventsPerActor=clientEventBufferLimit(playerActorProfiles.length);
+      for(const profile of playerActorProfiles) {
         const client=new SyntheticMinecraftClient({
           port:meta.port,
           username:idForActor(profile.id),
           role:profile.role,
-          version:manifest.execution.clientVersion||false
+          version:manifest.execution.clientVersion||false,
+          maxEvents:maxEventsPerActor
         });
         await client.connect(manifest.execution.timeouts.startupSeconds*1000);
         actors.set(profile.id,client);
