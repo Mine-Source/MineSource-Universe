@@ -38,6 +38,7 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
         result.steps.push({id:step.id,status:"passed",observation:value??null});
       } catch(error) {
         result.steps.push({id:step.id,status:"failed",error:String(error?.message||error)});
+        scenarioController.abort(error);
         fail(error);
         break;
       }
@@ -52,11 +53,14 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
           if(!passed) fail("Assertion failed: "+assertion);
         } catch(error) {
           result.assertions.push({id:assertion,status:"failed",error:String(error?.message||error)});
+          scenarioController.abort(error);
           fail(error);
+          break;
         }
       }
     }
   } catch(error) {
+    scenarioController.abort(error);
     fail(error);
   } finally {
     scenarioController.abort();
