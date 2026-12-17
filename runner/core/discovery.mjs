@@ -117,8 +117,8 @@ export function compareDescriptorToManifest(descriptor,manifest) {
   }
   for(const item of manifestCommands.values()) {
     if(!actualCommands.has(normalize(item.id))) findings.push({
-      id:"manifest-command-not-registered:"+normalize(item.id),severity:"high",
-      message:"Manifest declares command "+item.id+" but it is absent from plugin.yml/paper-plugin.yml."
+      id:"manifest-command-not-registered:"+normalize(item.id),severity:"medium",
+      message:"Manifest declares command "+item.id+" but it is absent from static descriptor declarations; it may be registered dynamically and must be asserted by a runtime scenario."
     });
   }
   for(const permission of descriptor.permissions) {
