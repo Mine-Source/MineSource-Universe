@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateMessageDelivery } from "../core/message-policy.mjs";
+import { createMinecraftScenarioAdapter } from "../adapters/minecraft/scenario-adapter.mjs";
 
 test("private issuer output rejects leakage to target and bystander",()=>{
   const result=evaluateMessageDelivery({id:"private",visibility:"private-player",contentPattern:"warp saved",
@@ -42,4 +43,40 @@ test("sensitive content cannot be copied to console without redaction",()=>{
       {recipientId:"console",recipientRole:"console",text:"token=secret",redacted:false}
     ]);
   assert.equal(result.passed,false);
+});
+test("console command responses and server process logs are distinct delivery channels",async()=>{
+  const server={logText:"",logFile:null,command:async()=> "private output returned to console"};
+  const manifest={
+    execution:{actors:[{id:"issuer",role:"issuer",permissions:[]}]},
+    messagePolicies:[{
+      id:"console-output",visibility:"console-only",contentPattern:"private output",
+      channels:["console"],allowedRecipients:["console"],requiredRecipients:["console"],
+      forbiddenRecipients:["issuer","target","bystander"]
+    }]
+  };
+  const actors=new Map([["issuer",{sequence:0,connected:true,snapshot:()=>[],getWindow:()=>null}]]);
+  const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
+  const scenario={id:"console-output-test"};
+  await adapter.prepare(scenario,{});
+  await adapter.execute({action:"console-command",actor:"console",command:"source test"});
+  const result=await adapter.assert("message-policy:console-output",scenario);
+  assert.equal(result.passed,true);
+});
+test("server log delivery is classified as log, not as an RCON console response",async()=>{
+  const server={logText:"",logFile:null,command:async()=>""};
+  const manifest={
+    execution:{actors:[{id:"issuer",role:"issuer",permissions:[]}]},
+    messagePolicies:[{
+      id:"process-log",visibility:"console-only",contentPattern:"database migration",
+      channels:["log"],allowedRecipients:["console"],requiredRecipients:["console"],
+      forbiddenRecipients:["issuer","target","bystander"]
+    }]
+  };
+  const actors=new Map([["issuer",{sequence:0,connected:true,snapshot:()=>[],getWindow:()=>null}]]);
+  const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
+  const scenario={id:"process-log-test"};
+  await adapter.prepare(scenario,{});
+  server.logText="database migration completed";
+  const result=await adapter.assert("message-policy:process-log",scenario);
+  assert.equal(result.passed,true);
 });
