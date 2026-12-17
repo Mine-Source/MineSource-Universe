@@ -41,6 +41,7 @@ test("server shutdown records a graceful exit as successful",async()=>{
 test("server shutdown records a forced kill as non-graceful",async()=>{
   const server=new EphemeralMinecraftServer({platform:"Spigot"});
   server.process=fakeProcess();
+  server.processSpawned=true;
   server.rcon={send:async()=>{throw new Error("RCON unavailable");},end:async()=>{}};
   const result=await server.stop(5);
   assert.equal(result.graceful,false);
