@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { exportAssuranceKit } from "../../scripts/export-assurance-kit.mjs";
 
 test("portable assurance kit contains runtime, schemas, templates and local workflows",()=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"minesource-assurance-kit-"));
+  const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+  const dist=path.join(root,"dist");
+  fs.mkdirSync(dist,{recursive:true});
+  const temp=fs.mkdtempSync(path.join(dist,"kit-export-test-"));
   const destination=path.join(temp,"kit");
   try {
     const result=exportAssuranceKit(destination);
@@ -33,7 +37,7 @@ test("portable assurance kit contains runtime, schemas, templates and local work
   }
 });
 
-test("portable kit exporter refuses to overwrite the source repository",()=>{
-  const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),"../..");
-  assert.throws(()=>exportAssuranceKit(root),/cannot be the repository root/);
+test("portable kit exporter refuses destinations outside its dedicated dist folder",()=>{
+  const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+  assert.throws(()=>exportAssuranceKit(root),/inside the repository dist folder/);
 });
