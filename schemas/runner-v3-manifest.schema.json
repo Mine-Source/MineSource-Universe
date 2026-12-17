@@ -891,7 +891,7 @@
               "online-player"
             ]
           },
-          "maxItems": 500
+          "maxItems": 32
         },
         "requiredRecipients": {
           "type": "array",
@@ -908,7 +908,7 @@
               "online-player"
             ]
           },
-          "maxItems": 500
+          "maxItems": 32
         },
         "forbiddenRecipients": {
           "type": "array",
@@ -925,7 +925,7 @@
               "online-player"
             ]
           },
-          "maxItems": 500
+          "maxItems": 32
         },
         "sensitive": {
           "type": "boolean"
@@ -968,7 +968,7 @@
             ]
           },
           "minItems": 1,
-          "maxItems": 500
+          "maxItems": 16
         },
         "minimumSameWorldRecipients": {
           "type": "integer",
@@ -1041,7 +1041,7 @@
           "items": {
             "type": "string"
           },
-          "maxItems": 500
+          "maxItems": 200
         },
         "steps": {
           "type": "array",
@@ -1193,7 +1193,7 @@
               }
             }
           },
-          "maxItems": 500
+          "maxItems": 200
         },
         "assertions": {
           "type": "array",
@@ -1201,14 +1201,14 @@
           "items": {
             "type": "string"
           },
-          "maxItems": 500
+          "maxItems": 200
         },
         "cleanup": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "maxItems": 500
+          "maxItems": 200
         },
         "fixture": {
           "type": "string"
