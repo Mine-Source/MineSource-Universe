@@ -53,3 +53,17 @@ test("Paper artifact downloads enforce checksum and create files without overwri
     await assert.rejects(()=>downloadVerified("https://fill-data.papermc.io/server.jar",destination,checksum,{},fakeFetch),error=>error.code==="EEXIST");
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
+
+test("Paper artifact downloads reject oversized declared bodies and redirect chains",async()=>{
+  const { downloadVerified }=await import("../tools/provision-servers.mjs");
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"qa-paper-bounds-"));
+  const destination=path.join(dir,"server.jar");
+  const checksum="a".repeat(64);
+  let calls=0;
+  try {
+    await assert.rejects(()=>downloadVerified("https://fill-data.papermc.io/server.jar",destination,checksum,{},async()=>new Response(null,{status:200,headers:{"content-length":String(512*1024*1024+1)}})),/maximum permitted download size/);
+    await assert.rejects(()=>downloadVerified("https://fill-data.papermc.io/server.jar",destination,checksum,{},async()=>{calls++;return new Response(null,{status:302,headers:{location:"/next"}})}),/redirect limit exceeded/);
+    assert.equal(calls,4);
+    assert.equal(fs.existsSync(destination),false);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
