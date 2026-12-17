@@ -119,7 +119,7 @@ jobs:
             echo "BuildTools.jar is empty or exceeds the 128 MiB limit." >&2
             exit 1
           fi
-          printf '%s  %s\\n' "$BUILDTOOLS_SHA256" "$BUILDTOOLS_TMP" | sha256sum --check --status
+          printf '%s  %s\n' "$BUILDTOOLS_SHA256" "$BUILDTOOLS_TMP" | sha256sum --check --status
           mv "$BUILDTOOLS_TMP" .minesource-universe/BuildTools.jar
           trap - EXIT
           node .minesource-universe/runner/tools/provision-servers.mjs \
