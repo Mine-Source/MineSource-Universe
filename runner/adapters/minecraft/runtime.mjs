@@ -328,12 +328,25 @@ export function validateRuntimeManifest(manifest) {
     if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
       errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
-      if(!["console-command","player-command","player-chat","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
+      if(!["console-command","player-command","player-chat","fuzz-command","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
       if(step.actor!=="console"&&!actorIds.has(step.actor))
         errors.push(scenario.id+" references unknown actor "+step.actor);
       if(step.action==="console-command"&&step.actor!=="console")
         errors.push(scenario.id+" console-command must use the console actor.");
+      if(step.action==="fuzz-command") {
+        const template=String(step.template||"");
+        const maxPayloadLength=Number(step.maxPayloadLength??180);
+        if(step.actor==="console") errors.push(scenario.id+" fuzz-command requires a synthetic player actor.");
+        if(!template.startsWith("/")||template.split("{input}").length!==2)
+          errors.push(scenario.id+" fuzz-command requires exactly one {input} placeholder in a slash command.");
+        if(!Number.isInteger(step.iterations??32)||(step.iterations??32)<1||(step.iterations??32)>1000)
+          errors.push(scenario.id+" fuzz-command iterations must be between 1 and 1000.");
+        if(!Number.isInteger(maxPayloadLength)||maxPayloadLength<1||maxPayloadLength>220)
+          errors.push(scenario.id+" fuzz-command maxPayloadLength must be between 1 and 220.");
+        if(template.length-7+maxPayloadLength>256)
+          errors.push(scenario.id+" fuzz-command may exceed the Minecraft chat command limit.");
+      }
       if(["player-command","player-chat","click-slot","close-window","disconnect","reconnect"].includes(step.action)&&step.actor==="console")
         errors.push(scenario.id+" "+step.action+" requires a player actor.");
     }
