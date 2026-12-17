@@ -142,6 +142,12 @@ test("server lock rejects artifacts outside its output directory and invalid has
     fs.writeFileSync(paper.path,"paper");
     paper.sha256="invalid";
     assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper}),/invalid artifact integrity metadata/);
+    paper.sha256=createHash("sha256").update("different bytes").digest("hex");
+    paper.bytes=5;
+    assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper}),/do not match the supplied integrity metadata/);
+    paper.sha256=createHash("sha256").update("paper").digest("hex");
+    paper.bytes=4;
+    assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper}),/do not match the supplied integrity metadata/);
     assert.equal(fs.existsSync(path.join(dir,"servers.lock.json")),false);
   } finally { fs.rmSync(dir,{recursive:true,force:true}); fs.rmSync(outside,{recursive:true,force:true}); }
 });
