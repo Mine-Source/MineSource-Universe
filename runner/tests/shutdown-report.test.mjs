@@ -23,6 +23,7 @@ test("server shutdown records a graceful exit as successful",async()=>{
   const server=new EphemeralMinecraftServer({platform:"Paper"});
   const proc=fakeProcess();
   server.process=proc;
+  server.processSpawned=true;
   server.rcon={
     send:async command=>{
       assert.equal(command,"stop");
@@ -67,6 +68,7 @@ test("concurrent stop callers share one shutdown operation",async()=>{
   const server=new EphemeralMinecraftServer({platform:"Paper"});
   const proc=fakeProcess();
   server.process=proc;
+  server.processSpawned=true;
   let stopCommands=0;
   server.rcon={
     send:async command=>{
@@ -120,4 +122,27 @@ test("ephemeral runtime pins its advertised fuzz target to loopback",async()=>{
   });
   await assert.rejects(()=>server.start(),/server JAR missing/);
   assert.equal(server.options.host,"127.0.0.1");
+});
+
+
+test("failed Java spawn does not hang or leak the temporary server workspace",async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"msqa-spawn-failure-"));
+  const serverJar=path.join(dir,"paper.jar");
+  const pluginJar=path.join(dir,"plugin.jar");
+  fs.writeFileSync(serverJar,"synthetic server artifact");
+  fs.writeFileSync(pluginJar,"synthetic plugin artifact");
+  const server=new EphemeralMinecraftServer({
+    platform:"Paper",serverJar,pluginJar,pluginName:"Fixture",
+    serverJarSha256:fileSha256(serverJar),
+    java:path.join(dir,"missing-java-binary")
+  });
+  try {
+    await assert.rejects(()=>server.start(),/process failed to start/);
+    assert.equal(server.processSpawned,false);
+    assert.equal(server.directory,null);
+    assert.equal(fs.existsSync(path.join(dir,"missing-java-binary")),false);
+  } finally {
+    await server.cleanup().catch(()=>{});
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
 });
