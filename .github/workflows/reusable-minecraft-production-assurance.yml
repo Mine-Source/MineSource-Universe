@@ -144,8 +144,11 @@ jobs:
           MINECRAFT_VERSION: ${{ inputs.minecraft_version }}
           JAVA_VERSION: ${{ inputs.java_version }}
           PAPER_API_VERSION: ${{ inputs.paper_api_version }}
+          PLUGIN_JAR: ${{ steps.plugin.outputs.path }}
         run: |
-          test -f "$MANIFEST_PATH" || { echo "Missing v3 manifest: $MANIFEST_PATH"; exit 1; }
+          test -f "$MANIFEST_PATH"
+          test -f "$PLUGIN_JAR" || { echo "Resolved plugin JAR is missing." >&2; exit 1; }
+          PLUGIN_SHA=$(sha256sum "$PLUGIN_JAR" | awk '{print $1}') || { echo "Missing v3 manifest: $MANIFEST_PATH"; exit 1; }
           ARTIFACT_DIR="$GITHUB_WORKSPACE/.minesource-universe/runtime-artifacts"
           LOCK="$ARTIFACT_DIR/servers.lock.json"
           BRIDGE="$GITHUB_WORKSPACE/.minesource-universe/runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar"
@@ -163,8 +166,8 @@ jobs:
             --arg paperPath "$PAPER_PATH" --arg paperSha "$PAPER_SHA" --arg paperBuild "$PAPER_BUILD" \
             --arg spigotPath "$SPIGOT_PATH" --arg spigotSha "$SPIGOT_SHA" --arg spigotBuild "$SPIGOT_BUILD" \
             --arg bridgePath "$BRIDGE" --arg bridgeSha "$BRIDGE_SHA" --arg apiVersion "$API_VERSION" \
-            --arg workspace "$GITHUB_WORKSPACE" --arg mc "$MINECRAFT_VERSION" --argjson java "$JAVA_VERSION" \
-            '.platforms |= map(if .name == "Paper" then .serverJarPath=$paperPath | .serverJarSha256=$paperSha | .serverVersion=($paperBuild|tostring) | .minecraftVersion=$mc | .javaVersion=$java | .javaExecutable="java" elif .name == "Spigot" then .serverJarPath=$spigotPath | .serverJarSha256=$spigotSha | .serverVersion=($spigotBuild|tostring) | .minecraftVersion=$mc | .javaVersion=$java | .javaExecutable="java" else . end) | .execution.permissionBridgeJarPath=$bridgePath | .execution.permissionBridgeSha256=$bridgeSha | .execution.permissionBridgeApiVersion=$apiVersion | .execution.supportPlugins=((.execution.supportPlugins // []) | map(.jarPath = (if (.jarPath|startswith("/")) then .jarPath else ($workspace + "/" + .jarPath) end)))' \
+            --arg pluginSha "$PLUGIN_SHA" --arg workspace "$GITHUB_WORKSPACE" --arg mc "$MINECRAFT_VERSION" --argjson java "$JAVA_VERSION" \
+            '.artifact.sha256=$pluginSha | .platforms |= map(if .name == "Paper" then .serverJarPath=$paperPath | .serverJarSha256=$paperSha | .serverVersion=($paperBuild|tostring) | .minecraftVersion=$mc | .javaVersion=$java | .javaExecutable="java" elif .name == "Spigot" then .serverJarPath=$spigotPath | .serverJarSha256=$spigotSha | .serverVersion=($spigotBuild|tostring) | .minecraftVersion=$mc | .javaVersion=$java | .javaExecutable="java" else . end) | .execution.permissionBridgeJarPath=$bridgePath | .execution.permissionBridgeSha256=$bridgeSha | .execution.permissionBridgeApiVersion=$apiVersion | .execution.supportPlugins=((.execution.supportPlugins // []) | map(.jarPath = (if (.jarPath|startswith("/")) then .jarPath else ($workspace + "/" + .jarPath) end)))' \
             "$MANIFEST_PATH" > "$MANIFEST_OUT"
           echo "path=$MANIFEST_OUT" >> "$GITHUB_OUTPUT"
       - name: Validate v3 manifest and inventory
