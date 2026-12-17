@@ -110,7 +110,8 @@ export function scaffoldManifest({template,descriptor,pluginId,repository,domain
     ...scenario,platforms:requiredPlatformNames.length?requiredPlatformNames:undefined
   }));
   manifest.pokaYoke={
-    requiredDimensions:unique([...REQUIRED_DIMENSIONS,...selected.flatMap(capability=>profile.capabilities[capability].dimensions||[])]),
+    requiredDimensions:unique([...(manifest.pokaYoke?.requiredDimensions||REQUIRED_DIMENSIONS),
+      ...selected.flatMap(capability=>profile.capabilities[capability].dimensions||[])]),
     negativeCasePolicy:"fail-closed"
   };
   if(manifest.performance?.loadProfiles?.[0])
