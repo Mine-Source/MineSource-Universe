@@ -1,7 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 import { syntheticUsername } from "../../core/actors.mjs";
+import { generateFuzzInputs } from "./fuzz.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
 const actorUsername = syntheticUsername;
@@ -39,6 +41,48 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
         case "console-command": { const response=String(await server.command(step.command)); consoleEvents.push({scenarioId:activeScenarioId,recipientId:"server-console",recipientRole:"console",channel:"console",text:response}); return response; }
         case "player-command": return await target.command(step.command,step.waitMs??500);
         case "player-chat": return await target.chat(step.message,step.waitMs??350);
+        case "fuzz-command": {
+          const template=String(step.template||"");
+          if(!template.startsWith("/")||template.split("{input}").length!==2)
+            throw new Error("fuzz-command requires exactly one {input} placeholder in a slash command.");
+          const maxPayloadLength=Number(step.maxPayloadLength??180);
+          if(template.length-7+maxPayloadLength>256)
+            throw new Error("fuzz-command template plus payload exceeds Minecraft chat command length.");
+          const payloads=generateFuzzInputs({
+            iterations:step.iterations??32,seed:step.seed??"minesource-fuzz-v1",
+            maxPayloadLength
+          });
+          const failures=[];
+          let sent=0;
+          const startSequence=target.sequence;
+          for(let index=0;index<payloads.length;index++) {
+            const command=template.replace("{input}",payloads[index]);
+            try {
+              await target.command(command,Math.max(0,Math.min(1000,Number(step.waitMs??40))));
+              sent++;
+            } catch(error) {
+              failures.push({index,error:String(error?.message||error)});
+              break;
+            }
+            if(!target.connected) {
+              failures.push({index,error:"Synthetic player disconnected during fuzz execution."});
+              break;
+            }
+            if(server.process&&(server.process.exitCode!==null||server.process.signalCode!==null)) {
+              failures.push({index,error:"Ephemeral Minecraft server exited during fuzz execution."});
+              break;
+            }
+          }
+          return {
+            payloadCount:payloads.length,sent,failed:failures.length,
+            seed:String(step.seed??"minesource-fuzz-v1"),
+            templateSha256:crypto.createHash("sha256").update(template).digest("hex"),
+            payloadCorpusSha256:crypto.createHash("sha256").update(JSON.stringify(payloads)).digest("hex"),
+            eventCount:Math.max(0,target.sequence-startSequence),
+            passed:failures.length===0&&sent===payloads.length,
+            failures
+          };
+        }
         case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0);
         case "close-window": return {closed:await target.closeWindow()};
         case "wait":
