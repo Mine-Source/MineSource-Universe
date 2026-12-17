@@ -19,7 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Set up Java 21 for Bukkit bridge compilation
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
       - name: Validate catalog, schema and template
         run: node scripts/validate-universe.mjs
       - name: Compile JSON Schemas
@@ -27,6 +37,22 @@ jobs:
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/production-assurance.schema.json
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/assurance-report.schema.json
           npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v2-manifest.schema.json
+          npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv compile --spec=draft2020 -c ajv-formats -s schemas/runner-v3-manifest.schema.json
+          npx --yes --package=ajv-cli@5 --package=ajv-formats@3 ajv validate --spec=draft2020 -s schemas/runner-v3-manifest.schema.json -d templates/production-assurance-v3.json
+      - name: Install pinned runner dependencies
+        run: npm install --prefix runner --ignore-scripts --no-audit --no-fund
+      - name: Compile the QA Bukkit bridge
+        run: node runner/tools/build-permission-bridge.mjs 1.21.11-R0.1-SNAPSHOT
+      - name: Verify SQLite lock injection and recovery
+        run: |
+          test_dir="$(mktemp -d)"
+          bridge="runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar"
+          javac -cp "$bridge" -d "$test_dir" runner/tools/SqliteLockSmokeTest.java
+          java -cp "$test_dir:$bridge" dev.minesource.qa.SqliteLockSmokeTest
+      - name: Audit runner dependencies for high and critical vulnerabilities
+        run: npm audit --prefix runner --audit-level=high
+      - name: Run universal runner self-tests
+        run: node --test runner/tests/*.test.mjs
       - name: Validate JSON syntax
         run: |
-          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','schemas/assurance-report.schema.json','schemas/runner-v2-manifest.schema.json','templates/production-assurance.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+          node -e "for (const f of ['catalog/plugins.json','schemas/production-assurance.schema.json','schemas/assurance-report.schema.json','schemas/runner-v2-manifest.schema.json','schemas/runner-v3-manifest.schema.json','templates/production-assurance.json','templates/production-assurance-v3.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"

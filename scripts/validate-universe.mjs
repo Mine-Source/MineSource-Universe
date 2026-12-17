@@ -17,10 +17,14 @@ for (const plugin of catalog.plugins || []) {
   if (!plugin.repository || repos.has(plugin.repository)) errors.push(`Missing or duplicate repository: ${plugin.repository}`);
   if (plugin.repository) repos.add(plugin.repository);
   if (!plugin.assuranceManifest) errors.push(`${plugin.id}: assuranceManifest is required`);
-  if (!Array.isArray(plugin.platforms) || plugin.platforms.length === 0) errors.push(`${plugin.id}: platforms must be declared`);
+  if (!Array.isArray(plugin.platforms) || plugin.platforms.length === 0) errors.push(`${plugin.id}: at least one platform must be declared`);
   if (Array.isArray(plugin.platforms)) {
-    for (const required of ["Paper", "Spigot"]) {
-      if (!plugin.platforms.includes(required)) errors.push(`${plugin.id}: required platform ${required} is missing`);
+    const supported = new Set(["Paper", "Spigot", "Purpur", "Velocity"]);
+    for (const platform of plugin.platforms) {
+      if (!supported.has(platform)) errors.push(`${plugin.id}: unsupported catalog platform ${platform}`);
+    }
+    if (!plugin.platforms.some(platform => ["Paper", "Spigot", "Purpur"].includes(platform))) {
+      errors.push(`${plugin.id}: at least one Bukkit runtime platform is required`);
     }
     if (plugin.platforms.includes("Velocity") && plugin.id !== "source-anticheatvolt") {
       errors.push(`${plugin.id}: Velocity is reserved exclusively for the Source-AnticheatVolt proxy module`);
@@ -32,6 +36,7 @@ const template = readJson("templates/production-assurance.json");
 const schema = readJson("schemas/production-assurance.schema.json");
 const reportSchema = readJson("schemas/assurance-report.schema.json");
 const runnerSchema = readJson("schemas/runner-v2-manifest.schema.json");
+const runnerV3Schema = readJson("schemas/runner-v3-manifest.schema.json");
 if (schema.$schema !== "https://json-schema.org/draft/2020-12/schema") errors.push("Unexpected JSON Schema dialect");
 if (!schema.$defs?.inventoryItemArray) errors.push("Schema must define inventoryItemArray");
 const platformSchema = schema.properties?.plugin?.properties?.platforms;
@@ -44,6 +49,7 @@ for (const required of ["Paper", "Spigot"]) {
   }
 }
 if (runnerSchema.$schema !== schema.$schema || runnerSchema.properties?.runnerContract?.const !== 2 || !runnerSchema.$defs?.scenario) errors.push("Runner v2 compatibility schema is incomplete or uses a different dialect");
+if (runnerV3Schema.$schema !== schema.$schema || runnerV3Schema.properties?.runnerContract?.const !== 3 || !runnerV3Schema.$defs?.messagePolicy || !runnerV3Schema.$defs?.scenario) errors.push("Runner v3 schema must declare message policy and scenario contracts");
 if (reportSchema.$schema !== schema.$schema || !reportSchema.required?.includes("subject") || !reportSchema.required?.includes("evidence")) errors.push("Assurance report schema is incomplete or uses a different dialect");
 if (template.schemaVersion !== 1 || !template.inventory || !template.runtime || !Array.isArray(template.scenarios)) errors.push("Template does not satisfy the manifest contract");
 

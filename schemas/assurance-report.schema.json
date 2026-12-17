@@ -212,6 +212,10 @@
           },
           "uri": {
             "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
