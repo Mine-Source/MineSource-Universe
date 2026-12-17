@@ -132,6 +132,7 @@ test("GUI crawler never exceeds maxStates when a page exposes many navigation en
     maxStates: 2, maxDepth: 3, maxClicks: 20, waitMs: 50
   });
   assert.ok(result.states.length <= 2);
+  assert.ok(result.clicks <= 2, "state budget must stop additional exploratory clicks");
   assert.equal(result.truncated, true);
   assert.equal(result.passed, false);
 });
