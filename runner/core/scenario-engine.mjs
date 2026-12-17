@@ -1,5 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 function withTimeout(promise,seconds,label,onTimeout) {
   const requested=Number(seconds??30);
   const timeout=Number.isFinite(requested)?Math.max(1,requested):30;
