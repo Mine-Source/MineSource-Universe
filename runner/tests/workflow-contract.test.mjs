@@ -26,6 +26,14 @@ test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools
   for(const key of ["manifest_path","plugin_jar_path","minecraft_version","spigot_buildtools_sha256"])
     assert.equal(inputs[key].required,true,key+" must be required");
   assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Provision pinned stable Paper and Spigot")));
+  const provision=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Provision pinned stable Paper and Spigot"));
+  assert.match(provision.run,/--proto '=https'/);
+  assert.match(provision.run,/--proto-redir '=https'/);
+  assert.match(provision.run,/--max-redirs 3/);
+  assert.match(provision.run,/--max-filesize "\$BUILDTOOLS_MAX_BYTES"/);
+  assert.match(provision.run,/BUILDTOOLS_SIZE > BUILDTOOLS_MAX_BYTES/);
+  assert.match(provision.run,/sha256sum --check --status/);
+  assert.match(provision.run,/mktemp/);
   assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Run universal runtime assurance")));
   assert.ok(workflow.jobs.assurance.steps.some(step=>step.uses==="actions/upload-artifact@v7"));
 });
