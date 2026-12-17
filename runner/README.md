@@ -17,6 +17,12 @@ Consultar [estado de implementación y gates](../docs/runner-implementation-stat
 - `reporters`: JSON normalizado conforme a `schemas/assurance-report.schema.json`, JUnit XML, logs/client events redactados, métricas, JFR y SHA-256.
 - `schemas/`: manifiestos legacy v1/v2 y contrato extendido v3.
 
+## Límite de seguridad del GUI crawler
+
+El crawler solo intenta navegar por slots cuyos nombres internos aparecen en `allowedItemNames`, y exige `readOnlyNavigationOnly: true`, límites de estados/profundidad/clics y verificación de fingerprint antes de cada clic. **Esto no demuestra que un clic sea inocuo:** el nombre y NBT del ítem no permiten conocer de forma universal la semántica del manejador del plugin. Una opción llamada `compass` podría ejecutar una compra, borrar datos o cambiar estado.
+
+Por tanto, cada manifiesto debe incluir únicamente ítems de navegación previamente auditados en el plugin bajo prueba. No incluir botones de compra, confirmación, eliminación, ejecución, edición ni acciones desconocidas. Si no se puede demostrar externamente que un ítem es navegación inocua, excluirlo del allowlist y probarlo mediante un escenario explícito con fixture, precondiciones, postcondiciones y cleanup. El crawler no debe describirse como sandbox ni como garantía autónoma de solo lectura.
+
 ## Uso local del motor
 
 Desde la raíz del repositorio:
