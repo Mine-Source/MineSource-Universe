@@ -161,6 +161,8 @@ export async function runSyntheticLoadProfile(profile,actors,options={}) {
   const players=Number(profile.players);
   const durationSeconds=Number(profile.durationSeconds);
   const actionsPerSecond=Number(profile.actionsPerSecond);
+  const minimumRateRatio=Number(profile.minimumRateRatio??0.9);
+  if(!Number.isFinite(minimumRateRatio)||minimumRateRatio<0.5||minimumRateRatio>1) throw new Error(profile.id+" minimumRateRatio must be between 0.5 and 1.");
   if(!Array.isArray(actorIds)||actorIds.length===0) throw new Error(profile.id+" requires actorIds.");
   if(players!==actorIds.length) throw new Error(profile.id+" players must equal actorIds length.");
   if(!/^\/[^\r\n]{1,255}$/.test(String(profile.command||""))) throw new Error(profile.id+" command must be an explicit slash command.");
@@ -198,11 +200,11 @@ export async function runSyntheticLoadProfile(profile,actors,options={}) {
   }
   const elapsedMs=Date.now()-start;
   return {
-    id:profile.id,command:profile.command,players:clients.length,
+    id:profile.id,commandSha256:crypto.createHash("sha256").update(String(profile.command)).digest("hex"),players:clients.length,minimumRateRatio,
     durationMs:elapsedMs,actionsPerSecondConfigured:actionsPerSecond,
     dispatched:count,errors,actualActionsPerSecond:elapsedMs>0?count/(elapsedMs/1000):0,
     actorDispatches:Object.fromEntries(actorDispatches),
-    passed:errors===0&&count>0
+    passed:errors===0&&count>0&&(elapsedMs>0?count/(elapsedMs/1000):0)>=actionsPerSecond*minimumRateRatio
   };
 }
 
@@ -304,6 +306,8 @@ export function validateRuntimeManifest(manifest) {
     if(Number(profile.durationSeconds)<1||Number(profile.durationSeconds)>3600) errors.push(profile.id+" durationSeconds must be between 1 and 3600.");
     if(!Number.isFinite(Number(profile.actionsPerSecond))||Number(profile.actionsPerSecond)<=0||Number(profile.actionsPerSecond)>1000)
       errors.push(profile.id+" actionsPerSecond must be greater than 0 and at most 1000.");
+    if(profile.minimumRateRatio!==undefined&&(!Number.isFinite(Number(profile.minimumRateRatio))||Number(profile.minimumRateRatio)<0.5||Number(profile.minimumRateRatio)>1))
+      errors.push(profile.id+" minimumRateRatio must be between 0.5 and 1.");
     if(Number(profile.durationSeconds)*Number(profile.actionsPerSecond)>100000)
       errors.push(profile.id+" exceeds the 100000 dispatch safety budget.");
     for(const actorId of profile.actorIds||[]) if(!syntheticIds.has(actorId)) errors.push(profile.id+" references unknown/non-player load actor "+actorId);
