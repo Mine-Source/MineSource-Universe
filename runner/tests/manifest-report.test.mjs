@@ -24,10 +24,10 @@ test("manifest inspection rejects actor counts beyond the runtime resource budge
   assert.equal(result.valid,false);
   assert.ok(result.errors.some(error=>error.includes("execution.actors has 66 entries; maximum is 65")));
 });
-test("manifest inspection blocks missing Spigot target",()=>{
+test("manifest inspection blocks an empty required platform matrix",()=>{
   const result=inspectManifest({runnerContract:3,schemaVersion:1,plugin:{id:"x",repository:"Mine-Source/x"},
     platforms:[{name:"Paper",required:true}]});
-  assert.equal(result.valid,false); assert.ok(result.errors.some(e=>e.includes("Spigot")));
+  assert.equal(result.valid,false); assert.ok(result.errors.some(e=>e.includes("At least one required Bukkit runtime platform")));
 });
 test("empty report cannot be marked as passed",()=>{
   assert.equal(finalizeReport(createReport({commit:"abc"},{version:"test"})).status,"BLOCKED");
