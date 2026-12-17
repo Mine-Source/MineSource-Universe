@@ -23,8 +23,12 @@ test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools
   const file=path.join(workflowsDir,"reusable-minecraft-production-assurance.yml");
   const workflow=YAML.parse(fs.readFileSync(file,"utf8"));
   const inputs=workflow.on.workflow_call.inputs;
+  assert.equal(inputs.universe_ref,undefined,"copied runner must not depend on a central checkout");
   for(const key of ["manifest_path","plugin_jar_path","minecraft_version","spigot_buildtools_sha256"])
     assert.equal(inputs[key].required,true,key+" must be required");
+  assert.ok(workflow.jobs.assurance.steps.some(step=>step["working-directory"]===".github/minesource-assurance"));
+  assert.ok(!workflow.jobs.assurance.steps.some(step=>step.with?.repository==="Mine-Source/MineSource-Universe"),
+    "workflow must execute the vendored runner rather than fetching a central repository");
   assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Provision pinned stable Paper and Spigot")));
   const provision=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Provision pinned stable Paper and Spigot"));
   assert.match(provision.run,/--proto '=https'/);
