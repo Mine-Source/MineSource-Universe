@@ -63,6 +63,9 @@ export class EphemeralMinecraftServer {
 
   async startInternal() {
     const {platform,serverJar,pluginJar,pluginName,java="java",startupTimeoutSeconds=180,javaArgs=[],supportPluginJars=[],supportPluginNames=[]}=this.options;
+    // The runtime binds server.properties to loopback only; expose the same
+    // verified target to protocol fuzzing and other local-only adapters.
+    this.options.host="127.0.0.1";
     if(!["Paper","Spigot","Purpur"].includes(platform)) throw new Error("Unsupported Bukkit server platform: "+platform);
     if(!fs.existsSync(serverJar)) throw new Error(platform+" server JAR missing: "+serverJar);
     if(!fs.existsSync(pluginJar)) throw new Error("Plugin JAR missing: "+pluginJar);
