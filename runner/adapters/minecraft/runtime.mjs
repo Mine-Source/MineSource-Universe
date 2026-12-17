@@ -92,12 +92,15 @@ export function redactText(value,manifest) {
 function sanitizeClientEvents(actors) {
   const result={};
   for(const [id,client] of actors) {
-    result[id]=client.snapshot().map(event=>({
-      sequence:event.sequence,at:event.at,actor:event.actor,role:event.role,channel:event.channel,
-      textSha256:crypto.createHash("sha256").update(String(event.text??"")).digest("hex"),
-      textLength:String(event.text??"").length,
-      contentOmitted:true
-    }));
+    result[id]={
+      eventsDropped:client.eventsDropped||0,
+      events:client.snapshot().map(event=>({
+        sequence:event.sequence,at:event.at,actor:event.actor,role:event.role,channel:event.channel,
+        textSha256:crypto.createHash("sha256").update(String(event.text??"")).digest("hex"),
+        textLength:String(event.text??"").length,
+        contentOmitted:true
+      }))
+    };
   }
   return result;
 }
@@ -157,6 +160,7 @@ export function evaluatePerformanceDelta(platform,baseline,current,budgets) {
 }
 
 export async function runSyntheticLoadProfile(profile,actors,options={}) {
+  const signal=options.signal;
   const actorIds=profile.actorIds||[];
   const players=Number(profile.players);
   const durationSeconds=Number(profile.durationSeconds);
@@ -183,16 +187,19 @@ export async function runSyntheticLoadProfile(profile,actors,options={}) {
   const actorDispatches=new Map(actorIds.map(id=>[id,0]));
   let index=0;
   while(Date.now()<deadline) {
+    if(signal?.aborted) throw signal.reason||new Error("Synthetic load profile was cancelled.");
     const wait=Math.max(0,nextDispatch-Date.now());
-    if(wait>0) await delay(wait);
+    if(wait>0) await delay(wait,undefined,signal?{signal}:undefined);
+    if(signal?.aborted) throw signal.reason||new Error("Synthetic load profile was cancelled.");
     if(Date.now()>=deadline) break;
     const selected=clients[index%clients.length];
     index++;
     try {
-      await selected.client.command(profile.command,0);
+      await selected.client.command(profile.command,0,signal);
       count++;
       actorDispatches.set(selected.id,actorDispatches.get(selected.id)+1);
-    } catch {
+    } catch(error) {
+      if(signal?.aborted) throw signal.reason||error;
       errors++;
     }
     nextDispatch+=intervalMs;
@@ -304,6 +311,7 @@ export function validateRuntimeManifest(manifest) {
     if(!Array.isArray(profile.actorIds)||profile.actorIds.length===0) errors.push(profile.id+" requires actorIds.");
     if(Number(profile.players)!==profile.actorIds?.length) errors.push(profile.id+" players must equal actorIds length.");
     if(Number(profile.durationSeconds)<1||Number(profile.durationSeconds)>3600) errors.push(profile.id+" durationSeconds must be between 1 and 3600.");
+    if(timeouts&&Number(profile.durationSeconds)>Number(timeouts.scenarioSeconds)) errors.push(profile.id+" durationSeconds cannot exceed execution.timeouts.scenarioSeconds.");
     if(!Number.isFinite(Number(profile.actionsPerSecond))||Number(profile.actionsPerSecond)<=0||Number(profile.actionsPerSecond)>1000)
       errors.push(profile.id+" actionsPerSecond must be greater than 0 and at most 1000.");
     if(profile.minimumRateRatio!==undefined&&(!Number.isFinite(Number(profile.minimumRateRatio))||Number(profile.minimumRateRatio)<0.5||Number(profile.minimumRateRatio)>1))
@@ -598,7 +606,22 @@ export async function runMinecraftMatrix(manifest, options={}) {
       let loadStatus="passed";
       let loadDetails="";
       try {
-        loadResult=await runSyntheticLoadProfile(profile,actors);
+        const loadController=new AbortController();
+        const timeoutController=new AbortController();
+        const loadTimeout=delay(manifest.execution.timeouts.scenarioSeconds*1000,undefined,{signal:timeoutController.signal}).then(()=>{
+          const error=new Error("Load profile "+profile.id+" exceeded scenario timeout.");
+          loadController.abort(error);
+          throw error;
+        });
+        try {
+          loadResult=await Promise.race([
+            runSyntheticLoadProfile(profile,actors,{signal:loadController.signal}),
+            loadTimeout
+          ]);
+        } finally {
+          timeoutController.abort();
+          loadController.abort();
+        }
         const afterLoad=await readBridgeMetrics(server,manifest.plugin.name);
         const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,afterLoad,manifest.performance.budgets);
         const taskDelta=afterLoad.pluginPendingTasks-baselineMetrics.pluginPendingTasks;
