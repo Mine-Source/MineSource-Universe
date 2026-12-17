@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 
 export const MAX_CLIENT_EVENT_TEXT_BYTES=1024;
+export const MAX_TOTAL_CLIENT_EVENTS=20000;
 
 export class SyntheticMinecraftClient {
   constructor({host="127.0.0.1",port,username,version=false,role="player",maxEvents=20000}) {
