@@ -121,6 +121,7 @@ test("uncancelled adapter work blocks cleanup after cancellation grace",async()=
   assert.equal(cleanupCalled,false);
   assert.equal(operationSettled,false);
   assert.equal(result.cleanup[0].status,"blocked");
+  assert.equal(result.halted,true);
   assert.match(result.errors.join(" "),/cleanup was blocked/);
 });
 
