@@ -96,13 +96,17 @@ public final class SqliteLockSmokeTest {
             outside = Files.createTempFile(root.getParent(), "minesource-sqlite-outside-", ".db");
             Path link = root.resolve("plugins/LinkPlugin/external.db");
             Files.createDirectories(link.getParent());
+            boolean symlinkCreated = false;
             try {
                 Files.createSymbolicLink(link, outside);
+                symlinkCreated = true;
+            } catch (UnsupportedOperationException | IOException unavailable) {
+                // Some Windows CI environments do not grant symlink creation privileges.
+            }
+            if (symlinkCreated) {
                 if (!rejects(() -> locks.acquire("symlink-escape", "plugins/LinkPlugin/external.db")))
                     throw new AssertionError("SQLite symlink escaping the sandbox was accepted.");
                 symlinkEscapeTested = true;
-            } catch (UnsupportedOperationException | IOException unavailable) {
-                // Some Windows CI environments do not grant symlink creation privileges.
             }
 
             for (int i = 0; i < 8; i++) {
