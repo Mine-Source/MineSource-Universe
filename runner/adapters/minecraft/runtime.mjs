@@ -776,7 +776,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.
     const [manifestFile,pluginJar,outputDir]=process.argv.slice(2);
     if(!manifestFile) throw new Error("Usage: node runner/adapters/minecraft/runtime.mjs <manifest.json> [plugin.jar] [output-dir]");
     const manifest=JSON.parse(fs.readFileSync(path.resolve(manifestFile),"utf8"));
-    const report=await runMinecraftMatrix(manifest,{pluginJar,outputDir});
+    const report=await runMinecraftMatrix(manifest,{pluginJar,outputDir,commit:process.env.PLUGIN_COMMIT||process.env.GITHUB_SHA});
     console.log("Production assurance matrix result: "+report.status+" ("+report.summary.passed+" checks)");
   } catch(error) {
     console.error(error?.stack||String(error));
