@@ -39,6 +39,15 @@ test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools
   assert.match(manifestStep.env.PLUGIN_JAR,/steps\.plugin\.outputs\.path/);
   assert.match(manifestStep.run,/sha256sum "\$PLUGIN_JAR"/);
   assert.match(manifestStep.run,/\.artifact\.sha256=\$pluginSha/);
+  const buildGuard=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Require exactly one supported plugin build system"));
+  assert.ok(buildGuard,"build-system guard is required");
+  assert.ok(buildGuard.run.includes("pom.xml")&&buildGuard.run.includes("gradlew"));
+  const mavenBuild=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Build and test Maven plugin artifact"));
+  const gradleBuild=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Build and test Gradle plugin artifact"));
+  assert.ok(mavenBuild&&gradleBuild,"both Maven and Gradle build paths are required");
+  assert.ok(String(mavenBuild.if).includes("pom.xml"));
+  assert.ok(String(gradleBuild.if).includes("gradlew"));
+  assert.match(gradleBuild.run,/gradlew --no-daemon clean build/);
   assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Run universal runtime assurance")));
   assert.ok(workflow.jobs.assurance.steps.some(step=>step.uses==="actions/upload-artifact@v7"));
 });
