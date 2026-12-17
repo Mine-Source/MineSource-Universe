@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { provisionPaper, provisionSpigot } from "../tools/provision-servers.mjs";
+import { provisionPaper, provisionSpigot, requestJson } from "../tools/provision-servers.mjs";
 
 test("Paper provisioning requires explicit version and identifying User-Agent",async()=>{
   await assert.rejects(()=>provisionPaper({minecraftVersion:"latest",outputDir:"/tmp/qa",userAgent:"curl"}),/explicit Minecraft version/);
@@ -66,4 +66,16 @@ test("Paper artifact downloads reject oversized declared bodies and redirect cha
     assert.equal(calls,4);
     assert.equal(fs.existsSync(destination),false);
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("Paper metadata API rejects untrusted hosts and cross-host redirects",async()=>{
+  let calls=0;
+  await assert.rejects(()=>requestJson("https://evil.example/api",{},async()=>{calls++;}),/official HTTPS API host/);
+  await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response(null,{status:302,headers:{location:"https://evil.example/metadata"}})),/official HTTPS API host/);
+  assert.equal(calls,0);
+});
+test("Paper metadata API bounds response size and parses valid JSON",async()=>{
+  await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response(null,{status:200,headers:{"content-length":String(4*1024*1024+1)}})),/maximum permitted response size/);
+  const data=await requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response(JSON.stringify([{id:7,channel:"STABLE"}]),{status:200}));
+  assert.deepEqual(data,[{id:7,channel:"STABLE"}]);
 });
