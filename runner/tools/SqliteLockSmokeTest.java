@@ -1,5 +1,6 @@
 package dev.minesource.qa;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -26,6 +27,15 @@ public final class SqliteLockSmokeTest {
         }
     }
 
+    private static boolean fails(RunnableWithException operation) throws Exception {
+        try {
+            operation.run();
+            return false;
+        } catch (Exception expected) {
+            return true;
+        }
+    }
+
     @FunctionalInterface
     private interface RunnableWithException {
         void run() throws Exception;
@@ -34,6 +44,7 @@ public final class SqliteLockSmokeTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("minesource-sqlite-lock-smoke-");
         Path database = root.resolve("plugins/SmokePlugin/data.db");
+        Path outside = null;
         try {
             Class.forName("org.sqlite.JDBC");
             createDatabase(database);
@@ -73,6 +84,25 @@ public final class SqliteLockSmokeTest {
             if (!rejects(() -> locks.acquire("missing", "plugins/SmokePlugin/missing.db")))
                 throw new AssertionError("Missing database path was accepted.");
 
+            Path corrupt = root.resolve("plugins/CorruptPlugin/corrupt.db");
+            Files.createDirectories(corrupt.getParent());
+            Files.writeString(corrupt, "this is not a SQLite database");
+            if (!fails(() -> locks.acquire("corrupt", "plugins/CorruptPlugin/corrupt.db")))
+                throw new AssertionError("Corrupt SQLite database was accepted.");
+            if (locks.activeCount() != 0)
+                throw new AssertionError("Failed SQLite acquisition leaked an active lock.");
+
+            outside = Files.createTempFile(root.getParent(), "minesource-sqlite-outside-", ".db");
+            Path link = root.resolve("plugins/LinkPlugin/external.db");
+            Files.createDirectories(link.getParent());
+            try {
+                Files.createSymbolicLink(link, outside);
+                if (!rejects(() -> locks.acquire("symlink-escape", "plugins/LinkPlugin/external.db")))
+                    throw new AssertionError("SQLite symlink escaping the sandbox was accepted.");
+            } catch (UnsupportedOperationException | IOException unavailable) {
+                // Some Windows CI environments do not grant symlink creation privileges.
+            }
+
             for (int i = 0; i < 8; i++) {
                 Path extra = root.resolve("plugins/Capacity" + i + "/data.db");
                 createDatabase(extra);
@@ -89,6 +119,14 @@ public final class SqliteLockSmokeTest {
                  Statement statement = writer.createStatement()) {
                 statement.executeUpdate("INSERT INTO sample(value) VALUES ('close-recovered')");
             }
+
+            // A fresh manager models a process restart and must be able to acquire the same DB.
+            SqliteLockManager restarted = new SqliteLockManager(root);
+            if (restarted.activeCount() != 0) throw new AssertionError("Restart inherited stale in-memory locks.");
+            restarted.acquire("restart-lock", "plugins/SmokePlugin/data.db");
+            if (restarted.activeCount() != 1) throw new AssertionError("SQLite lock was not reacquired after restart.");
+            if (!restarted.release("restart-lock")) throw new AssertionError("Restarted lock could not be released.");
+            restarted.close();
             System.out.println("MSQA_SQLITE_LOCK_SMOKE_PASS");
         } finally {
             try (var files = Files.walk(root)) {
@@ -96,6 +134,7 @@ public final class SqliteLockSmokeTest {
                     try { Files.deleteIfExists(path); } catch (Exception ignored) { }
                 });
             }
+            if (outside != null) Files.deleteIfExists(outside);
         }
     }
 }
