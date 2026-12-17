@@ -94,10 +94,13 @@ function sanitizeClientEvents(actors) {
   for(const [id,client] of actors) {
     result[id]={
       eventsDropped:client.eventsDropped||0,
+      eventsTextTruncated:client.eventsTextTruncated||0,
       events:client.snapshot().map(event=>({
         sequence:event.sequence,at:event.at,actor:event.actor,role:event.role,channel:event.channel,
         textSha256:crypto.createHash("sha256").update(String(event.text??"")).digest("hex"),
         textLength:String(event.text??"").length,
+        textTruncated:event.textTruncated===true,
+        originalTextBytes:event.originalTextBytes??String(event.text??"").length,
         contentOmitted:true
       }))
     };
@@ -648,15 +651,29 @@ export async function runMinecraftMatrix(manifest, options={}) {
       const baselineMetrics=await readBridgeMetrics(server,manifest.plugin.name);
       metrics.push({platform:platform.name,stage:"baseline",warmupSeconds,...baselineMetrics});
       addCheck(report,{id:"runtime."+platform.name+".startup",status:"passed",evidence:"pending"});
+      const initialClientEventLoss=[...actors.values()].reduce((total,client)=>total+(client.eventsDropped||0)+(client.eventsTextTruncated||0),0);
+      addCheck(report,{
+        id:"runtime."+platform.name+".client-event-integrity",
+        status:initialClientEventLoss===0?"passed":"failed",required:true,evidence:"pending",
+        details:initialClientEventLoss===0?"Synthetic client event capture remained complete during startup and warmup.":
+          "Synthetic client event capture lost or truncated "+initialClientEventLoss+" event(s) during startup or warmup."
+      });
+      if(initialClientEventLoss>0) scenarioFailure=true;
 
       for(const scenario of manifest.scenarios.filter(s=>!s.platforms||s.platforms.includes(platform.name))) {
         const scenarioStarted=Date.now();
+        const clientEventLossBefore=[...actors.values()].reduce((total,client)=>total+(client.eventsDropped||0)+(client.eventsTextTruncated||0),0);
         const result=await executeScenario(scenario,adapter,{platform,actors,server,manifest},{
           stepTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           scenarioTimeoutSeconds:manifest.execution.timeouts.scenarioSeconds,
           cleanupTimeoutSeconds:manifest.execution.timeouts.stepSeconds,
           failOnScenarioFailure:true
         });
+        const clientEventLossAfter=[...actors.values()].reduce((total,client)=>total+(client.eventsDropped||0)+(client.eventsTextTruncated||0),0);
+        if(clientEventLossAfter>clientEventLossBefore) {
+          result.status="failed";
+          result.errors.push("Synthetic client event capture dropped or truncated evidence during this scenario.");
+        }
         if(result.status!=="passed"&&scenario.required!==false) scenarioFailure=true;
         let resourceMetrics;
         try {
