@@ -110,7 +110,7 @@
     },
     "platforms": {
       "type": "array",
-      "minItems": 2,
+      "minItems": 1,
       "uniqueItems": true,
       "items": {
         "type": "object",
@@ -166,42 +166,6 @@
           }
         }
       },
-      "allOf": [
-        {
-          "contains": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "const": "Paper"
-              },
-              "required": {
-                "const": true
-              }
-            },
-            "required": [
-              "name",
-              "required"
-            ]
-          }
-        },
-        {
-          "contains": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "const": "Spigot"
-              },
-              "required": {
-                "const": true
-              }
-            },
-            "required": [
-              "name",
-              "required"
-            ]
-          }
-        }
-      ],
       "maxItems": 8
     },
     "inventory": {
