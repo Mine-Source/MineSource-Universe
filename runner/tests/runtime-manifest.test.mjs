@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -193,4 +193,59 @@ test("required runtime scenarios cannot exclude either mandatory server platform
     scenarios:[{...scenarios[0],platforms:["Paper"]}],performance
   });
   assert.ok(result.some(error=>error.includes("must run on both Paper and Spigot")));
+});
+
+
+test("Poka-Yoke coverage requires executable evidence for every declared risk dimension",()=>{
+  const manifest={
+    pokaYoke:{requiredDimensions:["invalid-input","persistence-failure"],negativeCasePolicy:"fail-closed"},
+    scenarios:[{id:"input-fuzz",required:true,covers:["invalid-input"]}]
+  };
+  const coverage=assessPokaYokeCoverage(manifest);
+  assert.equal(coverage.passed,false);
+  assert.deepEqual(coverage.missing,["persistence-failure"]);
+  assert.ok(coverage.errors.some(error=>error.includes("persistence-failure")));
+});
+
+test("Poka-Yoke coverage accepts a documented non-applicability exception",()=>{
+  const manifest={
+    pokaYoke:{
+      requiredDimensions:["invalid-input","persistence-failure"],
+      negativeCasePolicy:"fail-closed",
+      notApplicableDimensions:[{
+        dimension:"persistence-failure",
+        justification:"This plugin has no persistent state or database layer."
+      }]
+    },
+    scenarios:[{id:"input-fuzz",required:true,covers:["invalid-input"]}]
+  };
+  const coverage=assessPokaYokeCoverage(manifest);
+  assert.equal(coverage.passed,true);
+  assert.deepEqual(coverage.covered,["invalid-input"]);
+  assert.deepEqual(coverage.exempted,["persistence-failure"]);
+});
+
+test("Poka-Yoke coverage rejects weak exemptions and optional-only tests",()=>{
+  const manifest={
+    pokaYoke:{
+      requiredDimensions:["replay"],
+      negativeCasePolicy:"fail-closed",
+      notApplicableDimensions:[{dimension:"replay",justification:"not needed"}]
+    },
+    scenarios:[{id:"optional-replay",required:false,covers:["replay"]}]
+  };
+  const coverage=assessPokaYokeCoverage(manifest);
+  assert.equal(coverage.passed,false);
+  assert.ok(coverage.errors.some(error=>error.includes("at least 20 characters")));
+  assert.ok(coverage.errors.some(error=>error.includes("both be tested")));
+});
+
+test("runtime manifest blocks untested Poka-Yoke dimensions",()=>{
+  const manifest={
+    plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,
+    performance,
+    pokaYoke:{requiredDimensions:["invalid-input","persistence-failure"],negativeCasePolicy:"fail-closed"}
+  };
+  const result=validateRuntimeManifest(manifest);
+  assert.ok(result.some(error=>error.includes("Poka-Yoke dimension has no required executable scenario")));
 });
