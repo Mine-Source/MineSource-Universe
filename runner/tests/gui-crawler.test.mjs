@@ -99,6 +99,13 @@ test("GUI item fingerprint is stable across NBT key order and ignores stack coun
     guiStateFingerprint({ title: " MENU ", slots: [two] }));
 });
 
+test("GUI item fingerprint preserves prototype-like NBT keys", () => {
+  const first = { slot: 1, name: "paper", nbt: JSON.parse('{"__proto__":{"action":"open"}}') };
+  const second = { slot: 1, name: "paper", nbt: JSON.parse('{"__proto__":{"action":"delete"}}') };
+  assert.notEqual(guiStateFingerprint({ title: "Menu", slots: [first] }),
+    guiStateFingerprint({ title: "Menu", slots: [second] }));
+});
+
 test("GUI crawler applies maxClicks to path replay clicks as well as discovery clicks", async () => {
   let calls = 0;
   const client = fixture();
