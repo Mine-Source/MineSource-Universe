@@ -464,6 +464,30 @@
         "negativeCasePolicy": {
           "const": "fail-closed"
         },
+        "notApplicableDimensions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dimension", "justification"],
+            "properties": {
+              "dimension": {
+                "enum": [
+                  "invalid-input", "missing-input", "boundaries", "permission-denial", "wrong-sender",
+                  "duplicate", "replay", "concurrency", "stale-state", "disconnect", "persistence-failure",
+                  "rollback", "rate-limit", "resource-exhaustion", "reload-disable", "cross-world",
+                  "integration-absent", "integration-incompatible", "privacy-leak"
+                ]
+              },
+              "justification": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 1000
+              }
+            }
+          }
+        },
         "riskAcceptanceFile": {
           "type": "string"
         }
