@@ -163,8 +163,14 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
         attachments.clear();
         permissionProfiles.clear();
         if (sqliteLockManager != null) {
-            sqliteLockManager.close();
-            sqliteLockManager = null;
+            try {
+                sqliteLockManager.close();
+            } catch (Exception exception) {
+                getLogger().log(java.util.logging.Level.SEVERE,
+                    "Failed to release one or more SQLite QA locks during plugin shutdown.", exception);
+            } finally {
+                sqliteLockManager = null;
+            }
         }
     }
 
