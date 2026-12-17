@@ -161,3 +161,28 @@ test("load profile minimumRateRatio rejects impossible throughput requirements",
     durationSeconds:3600,actionsPerSecond:1000,minimumRateRatio:1
   },new Map([["one",actor]])),/100000 dispatch safety budget/);
 });
+
+test("synthetic load profile stops immediately after its abort signal fires",async()=>{
+  const controller=new AbortController();
+  let sent=0;
+  const client={
+    connected:true,
+    command:async(_command,_wait,signal)=>{
+      sent++;
+      if(sent===2) controller.abort(new Error("load deadline"));
+      if(signal?.aborted) throw signal.reason;
+    }
+  };
+  await assert.rejects(()=>runSyntheticLoadProfile({
+    id:"abort-load",players:1,actorIds:["one"],command:"/help",
+    durationSeconds:10,actionsPerSecond:10,minimumRateRatio:0.5
+  },new Map([["one",client]]),{signal:controller.signal}),/load deadline/);
+  assert.equal(sent,2);
+});
+test("runtime rejects a load profile longer than the scenario timeout",()=>{
+  const slow={...baseExecution,timeouts:{...baseExecution.timeouts,scenarioSeconds:10}};
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:slow,scenarios,performance:{
+    ...performance,loadProfiles:[{id:"too-long",players:1,actorIds:["actor1"],command:"/help",durationSeconds:20,actionsPerSecond:1}]
+  }});
+  assert.ok(result.some(error=>error.includes("cannot exceed execution.timeouts.scenarioSeconds")));
+});
