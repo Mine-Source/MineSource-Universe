@@ -166,6 +166,50 @@ export async function provisionSpigot({minecraftVersion,outputDir,buildToolsJarP
     buildLog:logs.slice(-20000)};
 }
 
+export function writeServerLock(outputDir,{minecraftVersion,paper,spigot}={}) {
+  if(!/^\d+\.\d+(\.\d+)?$/.test(String(minecraftVersion||"")))
+    throw new Error("Server lock requires an explicit Minecraft version.");
+  const root=path.resolve(outputDir);
+  fs.mkdirSync(root,{recursive:true});
+  const realRoot=fs.realpathSync(root);
+  const normalizeArtifact=(artifact,platform)=>{
+    if(!artifact||artifact.platform!==platform||artifact.minecraftVersion!==minecraftVersion)
+      throw new Error("Server lock contains an unexpected platform or Minecraft version.");
+    if(!/^[a-f0-9]{64}$/i.test(String(artifact.sha256||""))||!Number.isSafeInteger(artifact.bytes)||artifact.bytes<=0)
+      throw new Error("Server lock contains invalid artifact integrity metadata.");
+    if(platform==="Paper"&&(!Number.isSafeInteger(Number(artifact.serverVersion))||Number(artifact.serverVersion)<=0||artifact.channel!=="STABLE"))
+      throw new Error("Server lock contains an invalid stable Paper build identifier.");
+    if(platform==="Spigot"&&artifact.serverVersion!==minecraftVersion)
+      throw new Error("Server lock contains an invalid Spigot version.");
+    const artifactPath=fs.realpathSync(artifact.path);
+    const relative=path.relative(realRoot,artifactPath);
+    if(!relative||relative.startsWith(".."+path.sep)||relative===".."||path.isAbsolute(relative))
+      throw new Error("Server artifact must be located inside the lock output directory.");
+    return {
+      platform,
+      minecraftVersion,
+      serverVersion:platform==="Paper"?String(Number(artifact.serverVersion)):minecraftVersion,
+      ...(platform==="Paper"?{channel:"STABLE"}:{}),
+      path:artifactPath,
+      sha256:artifact.sha256.toLowerCase(),
+      bytes:artifact.bytes
+    };
+  };
+  if(!paper) throw new Error("Server lock requires a verified Paper artifact.");
+  const normalized={minecraftVersion,paper:normalizeArtifact(paper,"Paper")};
+  if(spigot) normalized.spigot=normalizeArtifact(spigot,"Spigot");
+  const destination=path.join(realRoot,"servers.lock.json");
+  const fd=fs.openSync(destination,"wx",0o600);
+  try {
+    fs.writeFileSync(fd,JSON.stringify(normalized,null,2)+"\n");
+    fs.fsyncSync(fd);
+  } catch(error) {
+    try { fs.unlinkSync(destination); } catch {}
+    throw error;
+  } finally { fs.closeSync(fd); }
+  return destination;
+}
+
 if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.meta.url).pathname)) {
   try {
     const [minecraftVersion,outputDir="runtime-artifacts",buildToolsJarPath,buildToolsSha256]=process.argv.slice(2);
@@ -174,8 +218,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.
     const paper=await provisionPaper({minecraftVersion,outputDir,userAgent});
     const result={minecraftVersion,paper};
     if(buildToolsJarPath) result.spigot=await provisionSpigot({minecraftVersion,outputDir,buildToolsJarPath,buildToolsSha256});
-    const lock=path.resolve(outputDir,"servers.lock.json");
-    fs.writeFileSync(lock,JSON.stringify(result,null,2)+"\n");
+    const lock=writeServerLock(outputDir,{minecraftVersion,paper,spigot:result.spigot});
     console.log("Pinned server artifacts recorded in "+lock);
   } catch(error) { console.error(error?.stack||String(error)); process.exitCode=1; }
 }
