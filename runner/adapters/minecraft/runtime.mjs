@@ -117,9 +117,12 @@ export function parseBridgeMetrics(response,pluginName) {
     if(!Number.isFinite(value)) throw new Error("Invalid numeric metric "+parts[i]+": "+parts[i+1]);
     metrics[parts[i]]=value;
   }
-  const required=["heapUsedBytes","heapCommittedBytes","heapMaxBytes","threadCount","pluginPendingTasks",
-    "totalPendingTasks","entityCount","loadedChunks","onlinePlayers"];
+  const required=["heapUsedBytes","heapCommittedBytes","heapMaxBytes","nonHeapUsedBytes",
+    "gcCollectionCount","gcCollectionTimeMs","processCpuLoadP95","threadCount",
+    "pluginPendingTasks","totalPendingTasks","entityCount","loadedChunks","onlinePlayers"];
   for(const key of required) if(!Object.hasOwn(metrics,key)) throw new Error("Missing QA runtime metric: "+key);
+  if(metrics.processCpuLoadP95<0||metrics.processCpuLoadP95>1)
+    throw new Error("Invalid processCpuLoadP95; expected a normalized value from 0 to 1.");
   return metrics;
 }
 
@@ -157,6 +160,23 @@ export function evaluatePerformanceDelta(platform,baseline,current,budgets) {
       ?metricName+" delta p95 grew by "+deltaMs.toFixed(3)+" ms above budget "+budget+" ms."
       :null
   };
+}
+
+export function evaluateAdditionalResourceBudgets(baseline,current,budgets={}) {
+  const errors=[];
+  const gcDelta=Number(current?.gcCollectionCount)-Number(baseline?.gcCollectionCount);
+  const maxGc=Number(budgets.maxGcCollectionsDelta);
+  if(!Number.isFinite(gcDelta)||!Number.isFinite(maxGc)||maxGc<0)
+    errors.push("GC collection count or maxGcCollectionsDelta budget is unavailable or invalid.");
+  else if(gcDelta>maxGc)
+    errors.push("GC collection count grew by "+gcDelta+" above maxGcCollectionsDelta "+maxGc+".");
+  const cpu=Number(current?.processCpuLoadP95);
+  const maxCpu=Number(budgets.maxProcessCpuLoadP95);
+  if(!Number.isFinite(cpu)||!Number.isFinite(maxCpu)||maxCpu<0||maxCpu>1)
+    errors.push("Process CPU p95 or maxProcessCpuLoadP95 budget is unavailable or invalid.");
+  else if(cpu>maxCpu)
+    errors.push("Process CPU p95 "+cpu.toFixed(3)+" exceeds maxProcessCpuLoadP95 "+maxCpu+".");
+  return {passed:errors.length===0,errors,gcDelta,processCpuLoadP95:cpu};
 }
 
 export async function runSyntheticLoadProfile(profile,actors,options={}) {
@@ -327,9 +347,11 @@ export function validateRuntimeManifest(manifest) {
 
   if(typeof execution.clientVersion!=="string"||!execution.clientVersion.trim()) errors.push("A pinned synthetic clientVersion is required.");
   const performanceBudgets=manifest.performance?.budgets||{};
-  for(const key of ["maxMsptDeltaP95","maxTickIntervalDeltaP95Ms","maxHeapDeltaMb","maxTaskLeakCount"]) {
+  for(const key of ["maxMsptDeltaP95","maxTickIntervalDeltaP95Ms","maxHeapDeltaMb","maxTaskLeakCount",
+    "maxGcCollectionsDelta","maxProcessCpuLoadP95"]) {
     const value=Number(performanceBudgets[key]);
     if(!Number.isFinite(value)||value<0) errors.push("Performance budget "+key+" must be present and non-negative.");
+    if(key==="maxProcessCpuLoadP95"&&value>1) errors.push("Performance budget maxProcessCpuLoadP95 must not exceed 1.");
   }
 
   const worldProfiles=profiles.filter(profile=>profile.role!=="console");
@@ -627,6 +649,11 @@ export async function runMinecraftMatrix(manifest, options={}) {
             result.status="failed";
             result.errors.push("Heap usage grew by "+heapDeltaMb.toFixed(2)+" MiB above maxHeapDeltaMb "+heapBudget+".");
           }
+          const additionalBudgets=evaluateAdditionalResourceBudgets(baselineMetrics,resourceMetrics,manifest.performance.budgets);
+          if(!additionalBudgets.passed) {
+            result.status="failed";
+            result.errors.push(...additionalBudgets.errors);
+          }
           const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,resourceMetrics,manifest.performance.budgets);
           if(!performanceResult.passed) {
             result.status="failed";
@@ -678,6 +705,8 @@ export async function runMinecraftMatrix(manifest, options={}) {
           loadController.abort();
         }
         const afterLoad=await readBridgeMetrics(server,manifest.plugin.name);
+        const additionalBudgets=evaluateAdditionalResourceBudgets(baselineMetrics,afterLoad,manifest.performance.budgets);
+        if(!additionalBudgets.passed) throw new Error(additionalBudgets.errors.join("; "));
         const performanceResult=evaluatePerformanceDelta(platform.name,baselineMetrics,afterLoad,manifest.performance.budgets);
         const taskDelta=afterLoad.pluginPendingTasks-baselineMetrics.pluginPendingTasks;
         const heapDeltaMb=(afterLoad.heapUsedBytes-baselineMetrics.heapUsedBytes)/1048576;
