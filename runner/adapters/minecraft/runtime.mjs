@@ -331,8 +331,11 @@ export function validateRuntimeManifest(manifest) {
     if(scenario.stateChanges===true&&(!Array.isArray(scenario.cleanup)||scenario.cleanup.length===0))
       errors.push(scenario.id+" changes state but has no cleanup");
     if(scenario.required!==false&&Array.isArray(scenario.platforms)&&
-      !scenario.platforms.some(name=>name==="Paper"||name==="Spigot"))
-      errors.push(scenario.id+" is required but is not assigned to Paper or Spigot runtime.");
+      !["Paper","Spigot"].every(name=>scenario.platforms.includes(name)))
+      errors.push(scenario.id+" is required but must run on both Paper and Spigot.");
+    if(scenario.required!==false&&!Array.isArray(scenario.platforms)&&
+      !["Paper","Spigot"].every(name=>platforms.some(platform=>platform.name===name&&platform.required===true)))
+      errors.push(scenario.id+" cannot claim required coverage without both Paper and Spigot runtime targets.");
     if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
       errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
