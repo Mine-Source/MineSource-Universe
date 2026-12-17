@@ -425,7 +425,7 @@ export function validateRuntimeManifest(manifest) {
       if(step.action==="gui-crawl") {
         if(step.actor==="console") errors.push(scenario.id+" gui-crawl requires a player actor.");
         if(step.readOnlyNavigationOnly!==true) errors.push(scenario.id+" gui-crawl must explicitly acknowledge read-only navigation.");
-        if(!/^\\/[A-Za-z0-9_./ -]{1,120}$/.test(String(step.rootCommand||"")))
+        if(!/^\/[A-Za-z0-9_./ -]{1,120}$/.test(String(step.rootCommand||"")))
           errors.push(scenario.id+" gui-crawl requires a safe rootCommand.");
         if(!Array.isArray(step.allowedItemNames)||step.allowedItemNames.length===0)
           errors.push(scenario.id+" gui-crawl requires an explicit allowedItemNames list.");
