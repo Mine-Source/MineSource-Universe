@@ -146,9 +146,9 @@ jobs:
           PAPER_API_VERSION: ${{ inputs.paper_api_version }}
           PLUGIN_JAR: ${{ steps.plugin.outputs.path }}
         run: |
-          test -f "$MANIFEST_PATH"
+          test -f "$MANIFEST_PATH" || { echo "Missing v3 manifest: $MANIFEST_PATH" >&2; exit 1; }
           test -f "$PLUGIN_JAR" || { echo "Resolved plugin JAR is missing." >&2; exit 1; }
-          PLUGIN_SHA=$(sha256sum "$PLUGIN_JAR" | awk '{print $1}') || { echo "Missing v3 manifest: $MANIFEST_PATH"; exit 1; }
+          PLUGIN_SHA=$(sha256sum "$PLUGIN_JAR" | awk '{print $1}')
           ARTIFACT_DIR="$GITHUB_WORKSPACE/.minesource-universe/runtime-artifacts"
           LOCK="$ARTIFACT_DIR/servers.lock.json"
           BRIDGE="$GITHUB_WORKSPACE/.minesource-universe/runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar"
