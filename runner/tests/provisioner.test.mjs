@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { provisionPaper, provisionSpigot, requestJson } from "../tools/provision-servers.mjs";
+import { provisionPaper, provisionSpigot, requestJson, writeServerLock } from "../tools/provision-servers.mjs";
 
 test("Paper provisioning requires explicit version and identifying User-Agent",async()=>{
   await assert.rejects(()=>provisionPaper({minecraftVersion:"latest",outputDir:"/tmp/qa",userAgent:"curl"}),/explicit Minecraft version/);
@@ -96,4 +96,52 @@ test("Paper metadata API rejects excessive redirects, credential URLs and malfor
   await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>{calls++;return new Response(null,{status:302,headers:{location:"/next"}})}),/redirect limit exceeded/);
   await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response("{not-json",{status:200})),/invalid JSON/);
   assert.equal(calls,3);
+});
+
+test("server lock serializes only normalized verified metadata and never overwrites",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"qa-server-lock-"));
+  const paperPath=path.join(dir,"paper.jar");
+  const spigotPath=path.join(dir,"spigot.jar");
+  fs.writeFileSync(paperPath,"paper artifact");
+  fs.writeFileSync(spigotPath,"spigot artifact");
+  const paper={
+    platform:"Paper",minecraftVersion:"1.21.11",serverVersion:"42",channel:"STABLE",
+    path:paperPath,sha256:createHash("sha256").update("paper artifact").digest("hex"),
+    bytes:14,downloadUrl:"https://untrusted.example/should-not-be-persisted"
+  };
+  const spigot={
+    platform:"Spigot",minecraftVersion:"1.21.11",serverVersion:"1.21.11",
+    path:spigotPath,sha256:createHash("sha256").update("spigot artifact").digest("hex"),
+    bytes:15,buildLog:"untrusted process output must not be persisted"
+  };
+  try {
+    const lock=writeServerLock(dir,{minecraftVersion:"1.21.11",paper,spigot});
+    const raw=fs.readFileSync(lock,"utf8");
+    const data=JSON.parse(raw);
+    assert.equal(fs.statSync(lock).mode&0o777,0o600);
+    assert.equal(data.paper.serverVersion,"42");
+    assert.equal(data.paper.path,paperPath);
+    assert.equal(data.spigot.path,spigotPath);
+    assert.equal("downloadUrl" in data.paper,false);
+    assert.equal("buildLog" in data.spigot,false);
+    assert.equal(raw.includes("untrusted.example"),false);
+    assert.equal(raw.includes("untrusted process output"),false);
+    assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper,spigot}),error=>error.code==="EEXIST");
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("server lock rejects artifacts outside its output directory and invalid hashes",()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"qa-server-lock-reject-"));
+  const outside=fs.mkdtempSync(path.join(os.tmpdir(),"qa-server-lock-outside-"));
+  const artifactPath=path.join(outside,"paper.jar");
+  fs.writeFileSync(artifactPath,"paper");
+  const paper={platform:"Paper",minecraftVersion:"1.21.11",serverVersion:"3",channel:"STABLE",path:artifactPath,sha256:"a".repeat(64),bytes:5};
+  try {
+    assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper}),/inside the lock output directory/);
+    paper.path=path.join(dir,"paper.jar");
+    fs.writeFileSync(paper.path,"paper");
+    paper.sha256="invalid";
+    assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper}),/invalid artifact integrity metadata/);
+    assert.equal(fs.existsSync(path.join(dir,"servers.lock.json")),false);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); fs.rmSync(outside,{recursive:true,force:true}); }
 });
