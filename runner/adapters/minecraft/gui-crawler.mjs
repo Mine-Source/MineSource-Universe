@@ -68,6 +68,15 @@ export async function crawlMinecraftGui(client, options = {}, context = {}) {
   let clicks = 0, truncated = false;
   const abort = () => { if (signal?.aborted) throw signal.reason || new Error("GUI crawl aborted."); };
   const currentItem = (window, slot) => (window?.slots || []).find(item => item?.slot === slot);
+  async function clickTracked(slot) {
+    abort();
+    if (clicks >= config.maxClicks) {
+      truncated = true;
+      throw new Error("GUI crawler reached its total click budget.");
+    }
+    clicks++;
+    await client.clickSlot(slot, 0, 0, signal);
+  }
 
   async function openPath(path) {
     abort();
@@ -81,7 +90,7 @@ export async function crawlMinecraftGui(client, options = {}, context = {}) {
       if (!item || normalized(item.name) !== entry.itemName ||
           (entry.itemFingerprint && guiItemFingerprint(item) !== entry.itemFingerprint))
         throw new Error("GUI path became stale at slot " + entry.slot + "; navigation item identity changed.");
-      await client.clickSlot(entry.slot, 0, 0, signal);
+      await clickTracked(entry.slot);
       window = client.getWindow();
       if (!window) throw new Error("GUI path closed unexpectedly at slot " + entry.slot);
     }
@@ -117,8 +126,7 @@ export async function crawlMinecraftGui(client, options = {}, context = {}) {
           errors.push({ path: [...current.path.map(x => x.slot), slot], message: "Allowlisted navigation item identity changed before click." });
           continue;
         }
-        await client.clickSlot(slot, 0, 0, signal);
-        clicks++;
+        await clickTracked(slot);
         const childWindow = client.getWindow();
         const nextPath = [...current.path, { slot, itemName, itemFingerprint }];
         if (!childWindow) { transitions.push({ from: fingerprint, slot, itemName, terminal: true }); continue; }
