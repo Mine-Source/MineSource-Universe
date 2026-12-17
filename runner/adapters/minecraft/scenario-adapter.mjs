@@ -29,18 +29,25 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
   return {
     async prepare(scenario,context) {
       const starts=new Map();
-      for(const [id,value] of actors) starts.set(id,value.sequence||value.snapshot().at(-1)?.sequence||0);
+      const droppedStarts=new Map();
+      for(const [id,value] of actors) {
+        starts.set(id,value.sequence||value.snapshot().at(-1)?.sequence||0);
+        droppedStarts.set(id,value.eventsDropped||0);
+      }
       const consoleOffset=server.logFile&&fs.existsSync(server.logFile)?fs.statSync(server.logFile).size:0;
       activeScenarioId=scenario.id;
-      observations.set(scenario.id,{startedAt:Date.now(),starts,consoleStart:String(server.logText||""),consoleOffset,consoleEventStart:consoleEvents.length});
+      observations.set(scenario.id,{startedAt:Date.now(),starts,droppedStarts,
+        consoleStart:String(server.logText||""),consoleOffset,consoleEventStart:consoleEvents.length});
       if(context?.beforeScenario) await context.beforeScenario(scenario);
     },
-    async execute(step) {
+    async execute(step,context={}) {
+      if(context.signal?.aborted) throw context.signal.reason||new Error("Scenario was cancelled.");
+      const signal=context.signal;
       const target=actor(step.actor);
       switch(step.action) {
         case "console-command": { const response=String(await server.command(step.command)); consoleEvents.push({scenarioId:activeScenarioId,recipientId:"server-console",recipientRole:"console",channel:"console",text:response}); return response; }
-        case "player-command": return await target.command(step.command,step.waitMs??500);
-        case "player-chat": return await target.chat(step.message,step.waitMs??350);
+        case "player-command": return await target.command(step.command,step.waitMs??500,signal);
+        case "player-chat": return await target.chat(step.message,step.waitMs??350,signal);
         case "fuzz-command": {
           const template=String(step.template||"");
           if(!template.startsWith("/")||template.split("{input}").length!==2)
@@ -58,7 +65,7 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
           for(let index=0;index<payloads.length;index++) {
             const command=template.replace("{input}",payloads[index]);
             try {
-              await target.command(command,Math.max(0,Math.min(1000,Number(step.waitMs??40))));
+              await target.command(command,Math.max(0,Math.min(1000,Number(step.waitMs??40))),signal);
               sent++;
             } catch(error) {
               failures.push({index,error:String(error?.message||error)});
@@ -95,16 +102,16 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
             failures
           };
         }
-        case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0);
-        case "close-window": return {closed:await target.closeWindow()};
+        case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0,signal);
+        case "close-window": return {closed:await target.closeWindow(signal)};
         case "wait":
-          await delay(Math.max(0,Math.min(60000,Number(step.durationMs??250))));
+          await delay(Math.max(0,Math.min(60000,Number(step.durationMs??250))),undefined,signal?{signal}:undefined);
           return {waitedMs:Number(step.durationMs??250)};
         case "disconnect":
           await target.disconnect();
           return {connected:false};
         case "reconnect":
-          await target.connect(step.timeoutMs??45000);
+          await target.connect(step.timeoutMs??45000,signal);
           return {connected:true};
         default: throw new Error("Unsupported scenario action: "+step.action);
       }
@@ -126,6 +133,9 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
 
         const events=[];
         for(const [id,client] of actors) {
+          const droppedBefore=baseline?.droppedStarts.get(id)??0;
+          if((client.eventsDropped||0)>droppedBefore)
+            throw new Error("Synthetic client event buffer overflowed for actor "+id+"; message routing cannot be proven.");
           const profile=profiles.get(id);
           if(!profile||!client.connected) continue;
           const start=baseline?.starts.get(id)??0;
@@ -162,6 +172,9 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
       if(kind==="message-received"||kind==="message-not-received") {
         const target=actor(actorId);
         if(target===server) throw new Error("Message assertions target player actors; use console-log assertions for console output.");
+        const droppedBefore=baseline?.droppedStarts.get(actorId)??0;
+        if((target.eventsDropped||0)>droppedBefore)
+          throw new Error("Synthetic client event buffer overflowed for actor "+actorId+"; message delivery cannot be proven.");
         const needle=escapeLiteral(args.join(":"));
         const start=baseline?.starts.get(actorId)??0;
         const matched=target.snapshot().some(e=>e.sequence>start&&escapeLiteral(e.text).includes(needle));
