@@ -11,7 +11,7 @@ Consultar [estado de implementación y gates](../docs/runner-implementation-stat
 ## Componentes implementados
 
 - `core/`: contratos, validación, escenarios, mensajería, privacidad, reportes, descubrimiento JAR, perfiles por capacidades e identidades sintéticas.
-- `adapters/minecraft/`: Paper/Spigot/Purpur efímeros según los targets declarados, RCON aislado, cliente Mineflayer, fixtures de mundos, permisos Bukkit reales, GUI, fuzzing y métricas de runtime.
+- `adapters/minecraft/`: runtime Bukkit para Paper/Spigot/Purpur según los targets declarados, RCON aislado, cliente Mineflayer, fixtures de mundos, permisos Bukkit reales, GUI, fuzzing y métricas. El workflow aprovisiona Paper/Spigot; Purpur necesita un JAR preaprovisionado con hash.
 - `tools/`: aprovisionamiento versionado de Paper estable, BuildTools/Spigot con hash fijado y compilación del puente.
 - `tests/`: autopruebas del motor, routing, JAR discovery, GUI, fuzzing, métricas, shutdown, proveedores, identidades, perfiles de dominio y reportes.
 - `reporters`: JSON normalizado conforme a `schemas/assurance-report.schema.json`, JUnit XML, logs/client events redactados, métricas, JFR y SHA-256.
