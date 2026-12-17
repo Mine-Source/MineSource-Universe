@@ -5,6 +5,7 @@ import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 import { syntheticUsername } from "../../core/actors.mjs";
 import { generateFuzzInputs } from "./fuzz.mjs";
 import { crawlMinecraftGui } from "./gui-crawler.mjs";
+import { runLocalProtocolFuzz } from "./protocol-fuzz.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
 const actorUsername = syntheticUsername;
@@ -104,6 +105,7 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
           };
         }
         case "gui-crawl": return await crawlMinecraftGui(target,step,{signal});
+        case "protocol-fuzz": return await runLocalProtocolFuzz(server,step,{signal});
         case "persistence-lock": {
           if(step.actor!=="console") throw new Error("persistence-lock is restricted to the server console.");
           const response=String(await server.command("msqa db-lock "+step.lockId+" "+step.databasePath));
