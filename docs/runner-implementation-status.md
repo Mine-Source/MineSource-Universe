@@ -10,7 +10,7 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 | Motor de escenarios | Implementado | Steps, timeouts, deadlines, assertions, cleanup obligatorio y bloqueo por cleanup fallido |
 | Mensajería y privacidad | Implementado | Consola RCON vs proceso log, jugador emisor/objetivo/observador, broadcast, mundo, permiso, title/actionbar/bossbar y silent |
 | JAR discovery | Implementado | Extrae plugin.yml/paper-plugin.yml, compara comandos, aliases, permisos, children y dependencias declaradas |
-| Runtime Paper/Spigot | Adaptador inicial implementado | Servidores efímeros, JARs hash-pinned, RCON local, startup, enable, shutdown y limpieza; depende de artefactos/manifest fijados |
+| Runtime Bukkit | Adaptador inicial implementado | Paper, Spigot y Purpur mediante JARs hash-pinned declarados por el plugin; RCON local, startup, enable, shutdown y limpieza. La matriz debe reflejar compatibilidad real, no forzar plataformas no soportadas |
 | Clientes sintéticos | Adaptador inicial implementado | Chat, comandos, inventarios, slots, clicks, title/actionbar/bossbar, disconnect/reconnect |
 | Puente Bukkit de QA | Implementado | Permisos reales, perfiles de actores, mundos fixture, contadores y fault injection SQLite confinado al sandbox |
 | GUI | Crawling declarativo inicial implementado | Recorre estados/rutas mediante rootCommand e allowlist explícita de nombres de ítems; límites de profundidad/estados/clicks; rutas stale fallan. No pulsa acciones arbitrarias ni descubre de forma mágica controles no declarados como navegación |
@@ -26,7 +26,7 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 
 ## Qué sigue bloqueado antes de hablar de certificación
 
-1. **Pilotos reales:** no se ha demostrado todavía la matriz completa contra dos plugins reales de dominios diferentes, con sus JARs y manifiestos, en Paper y Spigot.
+1. **Pilotos reales:** no se ha demostrado todavía la matriz declarada contra dos plugins reales de dominios diferentes, con sus JARs y manifiestos, en cada plataforma que realmente soporten.
 2. **GUI por plugin:** el crawler necesita root commands y allowlists reales del manifiesto. No equivale a recorrer de forma segura todos los botones/acciones de un plugin sin declarar sus fixtures.
 3. **Persistencia adicional:** SQLite smoke cubre corrupción detectada por `quick_check`, bloqueo concurrente, rollback de una transacción abandonada al cerrar su conexión, readquisición posterior, rutas/symlinks y sintaxis JDBC, límites, cleanup y readquisición con un manager nuevo. Faltan readonly, disco lleno, fallo de migración/commit tras reinicio real del proceso, validación tras power loss y sistemas distintos de SQLite.
 4. **Red/protocol abuse:** ya hay 19 casos únicos de handshake/frames malformados contra el puerto loopback del servidor efímero, con límites de casos, bytes, timeout, duración total y cancelación. Falta packet replay, variación más amplia de estados/protocolos, rate flood controlado y cobertura de paquetes.
@@ -37,6 +37,6 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 
 ## Criterio de salida
 
-El motor no debe publicarse como release estable hasta que CI y CodeQL estén verdes en el mismo SHA, las autopruebas pasen, las evidencias sean completas y al menos dos plugins de dominios distintos superen Paper y Spigot con artefactos hash-pinned. Un plugin individual solo se marca listo cuando su inventario está completo y su propia matriz end-to-end pasa.
+El motor no debe publicarse como release estable hasta que CI y CodeQL estén verdes en el mismo SHA, las autopruebas pasen, las evidencias sean completas y al menos dos plugins de dominios distintos superen sus matrices reales de plataformas con artefactos hash-pinned. Un plugin individual solo se marca listo cuando su inventario está completo y su propia matriz end-to-end pasa.
 
 El resultado es una evaluación de alcance y riesgo residual, nunca una promesa de cero defectos.
