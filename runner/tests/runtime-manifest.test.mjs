@@ -26,9 +26,19 @@ const artifact={sha256:"a".repeat(64)};
 const performance={budgets:{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5,maxHeapDeltaMb:128,maxTaskLeakCount:0,
   maxGcCollectionsDelta:100,maxProcessCpuLoadP95:0.98}};
 
-test("runtime manifest requires both Paper and Spigot server hashes",()=>{
-  const result=validateRuntimeManifest({artifact,platforms:platforms.slice(0,1),execution:{actors:[]},performance});
-  assert.ok(result.some(e=>e.includes("Spigot")));
+test("runtime manifest accepts a single declared Paper target without inventing Spigot coverage",()=>{
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms:platforms.slice(0,1),execution:baseExecution,scenarios,performance});
+  assert.deepEqual(result,[]);
+});
+test("runtime manifest accepts Purpur as a declared Bukkit runtime target",()=>{
+  const purpur={...platforms[0],name:"Purpur",serverVersion:"Purpur-build-pinned"};
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms:[purpur],execution:baseExecution,scenarios,performance});
+  assert.deepEqual(result,[]);
+});
+test("runtime manifest rejects unsupported required proxy targets",()=>{
+  const velocity={...platforms[0],name:"Velocity"};
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms:[velocity],execution:baseExecution,scenarios,performance});
+  assert.ok(result.some(e=>e.includes("not supported by the Minecraft runtime adapter: Velocity")));
 });
 test("runtime manifest requires console/admin/issuer/target/bystander/player roles",()=>{
   const result=validateRuntimeManifest({artifact,platforms,execution:{...baseExecution,actors:baseActors.filter(a=>a.role!=="target")},scenarios,performance});
@@ -196,12 +206,19 @@ test("runtime rejects a load profile longer than the scenario timeout",()=>{
   assert.ok(result.some(error=>error.includes("cannot exceed execution.timeouts.scenarioSeconds")));
 });
 
-test("required runtime scenarios cannot exclude either mandatory server platform",()=>{
+test("required runtime scenarios must cover every platform declared required by the plugin",()=>{
   const result=validateRuntimeManifest({
     plugin:{name:"Test"},platforms,execution:baseExecution,
     scenarios:[{...scenarios[0],platforms:["Paper"]}],performance
   });
-  assert.ok(result.some(error=>error.includes("must run on both Paper and Spigot")));
+  assert.ok(result.some(error=>error.includes("omits required runtime platform Spigot")));
+});
+test("required scenarios can target only the platforms the plugin actually supports",()=>{
+  const result=validateRuntimeManifest({
+    plugin:{name:"Test"},platforms:platforms.slice(0,1),execution:baseExecution,
+    scenarios:[{...scenarios[0],platforms:["Paper"]}],performance
+  });
+  assert.deepEqual(result,[]);
 });
 
 
