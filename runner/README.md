@@ -1,55 +1,56 @@
 # MineSource Universal Production Assurance Runner
 
-Este es el hogar permanente del simulador. Los plugins no alojan copias del motor ni mantienen runners divergentes: declaran manifiestos, escenarios y adaptadores pequeños; Universe mantiene contratos, motor, adaptadores y evidencia.
+MineSource-Universe es el hogar permanente del motor de QA. Los plugins no mantienen copias divergentes: declaran un manifiesto v3 y escenarios/adaptadores de dominio; Universe mantiene el motor, los contratos, los adaptadores comunes y el formato de evidencia.
 
-## Estado real
+## Estado de implementación
 
-Se incorpora el contrato v3, validación fail-closed, motor de escenarios con cleanup obligatorio, comprobación de política de mensajes y autopruebas. Esto es una base ejecutable, no todavía una certificación total. Los adaptadores completos Paper/Spigot, clientes, GUI, almacenamiento, proxy, caos y carga deben implementarse y validarse antes de declarar la infraestructura lista.
+Consultar [estado de implementación y gates](../docs/runner-implementation-status.md). El motor v3 ya contiene un validador fail-closed, ejecución de escenarios con timeout/cleanup, políticas de mensajes por audiencia y canal, descubrimiento estático de descriptores JAR, servidores efímeros Paper/Spigot, jugadores sintéticos, puente Bukkit de QA, pruebas GUI declarativas, fuzzing de comandos, perfiles de carga y reportes normalizados con hashes.
 
-## Componentes previstos
+**Una suite verde del runner no certifica por sí sola los ocho plugins ni garantiza ausencia de defectos.** Antes de anunciar un plugin como listo para producción se exige una ejecución end-to-end con su JAR real y manifiesto completo en ambos servidores, además de sus adaptadores de dominio y evidencia.
 
-- core/: validación, escenarios, aserciones, Poka-Yoke, mensajería y reportes.
-- adapters/minecraft/: servidores Paper/Spigot efímeros; Purpur adicional; proxy solo para Source-AnticheatVolt.
-- adapters/clients/: actores sintéticos, comandos, chat, inventarios, clicks, movimiento y desconexiones.
-- adapters/storage/: SQLite/JDBC, archivos, migraciones, concurrencia y recuperación.
-- adapters/gui/: árbol de menús, slots, variantes de click y fixtures por acción.
-- adapters/security/: fuzz/property tests, permisos, injection, replay, carreras y abuso limitado.
-- adapters/performance/: baseline, carga escalonada, JFR, spark, heap/GC, MSPT, tareas y colas.
-- reporters/: JSON, JUnit XML, logs, métricas, hashes, SBOM y procedencia.
-- fixtures/: mundos, actores, balances, arenas, providers y seeds deterministas.
+## Componentes implementados
 
-## Contratos
+- `core/`: contratos, validación, escenarios, mensajería, privacidad, reportes, descubrimiento JAR, perfiles por capacidades e identidades sintéticas.
+- `adapters/minecraft/`: Paper/Spigot efímeros, RCON aislado, cliente Mineflayer, fixtures de mundos, permisos Bukkit reales, GUI, fuzzing y métricas de runtime.
+- `tools/`: aprovisionamiento versionado de Paper estable, BuildTools/Spigot con hash fijado y compilación del puente.
+- `tests/`: autopruebas del motor, routing, JAR discovery, GUI, fuzzing, métricas, shutdown, proveedores, identidades, perfiles de dominio y reportes.
+- `reporters`: JSON normalizado conforme a `schemas/assurance-report.schema.json`, JUnit XML, logs/client events redactados, métricas, JFR y SHA-256.
+- `schemas/`: manifiestos legacy v1/v2 y contrato extendido v3.
 
-- runner-v2-manifest.schema.json mantiene compatibilidad con manifiestos antiguos.
-- production-assurance.schema.json define el manifiesto normalizado v1.
-- runner-v3-manifest.schema.json incorpora escenarios, mensajería explícita, seguridad y Poka-Yoke.
+## Uso local del motor
 
-No renombrar ni migrar manifiestos masivamente. Se necesita un adaptador versionado, pruebas de equivalencia y piloto con plugins de dominios distintos.
+Desde la raíz del repositorio:
 
-## Autopruebas y comandos
-
-Desde la raíz del repo:
-
+    npm install --prefix runner
     node --test runner/tests/*.test.mjs
-    node runner/cli.mjs validate ruta/al/manifest.json
-    node runner/cli.mjs plan ruta/al/manifest.json
+    node runner/cli.mjs validate ruta/al/manifest-v3.json
+    node runner/cli.mjs plan ruta/al/manifest-v3.json
+    node runner/cli.mjs discover ruta/al/plugin.jar ruta/al/manifest-v3.json
+    node runner/adapters/minecraft/runtime.mjs ruta/al/manifest-v3.json ruta/al/plugin.jar evidencias/
 
-## Reglas
+El runtime requiere JARs de servidor Paper y Spigot fijados por SHA-256, una versión de Java compatible con cada servidor, el puente de QA compilado y hash verificado, clientes sintéticos compatibles con la versión indicada, y cualquier provider requerido con hash fijado.
 
-1. Sin PASS con inventario incompleto, prueba ausente, skipped requerido, aserción vacía o evidencia faltante.
-2. Ningún click destructivo sin fixture aislado, pre/postcondiciones y cleanup.
-3. Cada ruta de mensajes declara receptores permitidos y prohibidos; los selectores se comparan como texto literal para evitar ReDoS por regex.
-4. Mensajes privados nunca llegan a terceros; contenido sensible a consola solo como auditoría redacted explícita.
-5. Pruebas ofensivas solo contra sandbox local efímero y datos sintéticos.
-6. El mismo JAR SHA-256 se prueba en Paper y Spigot.
-7. Cleanup/teardown fallido bloquea el resultado.
-8. Performance se mide contra baseline por plugin/feature, no con un límite universal arbitrario.
-9. Versiones del runner, schema, servidor y cliente se fijan por versión/SHA.
-10. No existe certificación “cero errores”; se informa evidencia, alcance y riesgo residual.
+## Aprovisionamiento de servidores
 
+    PAPERMC_USER_AGENT="Mine-Source QA https://github.com/Mine-Source" node runner/tools/provision-servers.mjs <minecraft-version> <output-dir> <BuildTools.jar> <BuildTools-sha256>
 
-## Server provisioning
+Paper se resuelve desde el API oficial solo con builds estables y checksum. Spigot se compila con un BuildTools JAR local cuyo hash debe coincidir. El workflow de aprovisionamiento no usa ningún servidor del usuario.
 
-`node runner/tools/provision-servers.mjs <minecraft-version> <output-dir> <BuildTools.jar> <BuildTools-sha256>`
+## Reglas no negociables
 
-Paper is resolved from the official v3 downloads API using only stable builds and verifies the API-provided SHA-256. Set `PAPERMC_USER_AGENT` to an identifying value with a Mine-Source contact URL. Spigot is generated with a locally supplied BuildTools JAR whose SHA-256 is pinned; the generated server hash and version are recorded in `servers.lock.json`. BuildTools requires network access to retrieve/build Spigot sources; this is not a real user server and does not run against external Minecraft servers.
+1. Sin PASS con inventario incompleto, pruebas requeridas omitidas, aserciones vacías o evidencia ausente.
+2. Ninguna acción que cambie estado sin fixture, precondiciones, postcondiciones y cleanup obligatorio.
+3. Cada salida declara audiencia y canal: consola RCON, log de proceso, privado, público, actionbar, title, bossbar o silencioso.
+4. Mensajes privados nunca llegan a terceros; datos sensibles se redactan antes de persistir evidencias.
+5. Fuzzing y ataques solo contra servidores efímeros locales, identidades sintéticas y datos desechables.
+6. El mismo SHA-256 del plugin se prueba en Paper y Spigot.
+7. Cualquier parada forzada, cleanup fallido, proceso superviviente o pérdida de evidencia bloquea el resultado.
+8. Paper MSPT p95 y Spigot tick-interval p95 se miden y reportan como señales distintas.
+9. Las capacidades de un plugin activan escenarios de dominio; las funciones que no existan no se inventan ni se exigen.
+10. Ningún reporte implica “cero errores”; incluye alcance, resultados y riesgos residuales.
+
+## Compatibilidad de contrato
+
+- `runner-v2-manifest.schema.json` y `production-assurance.schema.json` mantienen compatibilidad legacy.
+- `runner-v3-manifest.schema.json` define capacidades, actores, canales, escenarios, security/performance gates y evidencia.
+- No migrar todos los plugins a v3 de una vez. Pilotar en dos plugins de dominios distintos, comparar evidencia y después releasear el runner con tag inmutable.
