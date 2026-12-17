@@ -67,6 +67,9 @@ public final class SqliteLockSmokeTest {
                 throw new AssertionError("Path traversal was not rejected.");
             if (!rejects(() -> locks.acquire("absolute", database.toAbsolutePath().toString())))
                 throw new AssertionError("Absolute database path was accepted.");
+            String windowsPath = "plugins" + (char) 92 + "SmokePlugin" + (char) 92 + "data.db";
+            if (!rejects(() -> locks.acquire("windows-path", windowsPath)))
+                throw new AssertionError("Windows path separators were accepted.");
             if (!rejects(() -> locks.acquire("missing", "plugins/SmokePlugin/missing.db")))
                 throw new AssertionError("Missing database path was accepted.");
 
