@@ -660,7 +660,9 @@
             "maxMsptDeltaP95",
             "maxHeapDeltaMb",
             "maxTaskLeakCount",
-            "maxTickIntervalDeltaP95Ms"
+            "maxTickIntervalDeltaP95Ms",
+            "maxGcCollectionsDelta",
+            "maxProcessCpuLoadP95"
           ],
           "properties": {
             "maxMsptDeltaP95": {
@@ -678,6 +680,15 @@
             "maxTickIntervalDeltaP95Ms": {
               "type": "number",
               "minimum": 0
+            },
+            "maxGcCollectionsDelta": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxProcessCpuLoadP95": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
