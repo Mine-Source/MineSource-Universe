@@ -1,6 +1,6 @@
 # Estado de implementación del simulador universal
 
-Actualizado: 17-12-2026, última validación CI SHA `6a31cbf3ac9bac5eab3e9121308c267867c0e0ac` (91/91 autopruebas). Repositorio: MineSource-Universe. Rama de desarrollo: `feat/universal-production-assurance-runner-v1`.
+Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assurance-runner-v1`. La última validación debe consultarse en GitHub Actions para el HEAD actual; una ejecución anterior no certifica commits posteriores.
 
 ## Qué está implementado en Universe
 
@@ -10,31 +10,33 @@ Actualizado: 17-12-2026, última validación CI SHA `6a31cbf3ac9bac5eab3e9121308
 | Motor de escenarios | Implementado | Steps, timeouts, deadlines, assertions, cleanup obligatorio y bloqueo por cleanup fallido |
 | Mensajería y privacidad | Implementado | Consola RCON vs proceso log, jugador emisor/objetivo/observador, broadcast, mundo, permiso, title/actionbar/bossbar y silent |
 | JAR discovery | Implementado | Extrae plugin.yml/paper-plugin.yml, compara comandos, aliases, permisos, children y dependencias declaradas |
-| Runtime Paper/Spigot | Adaptador inicial implementado | Directorios temporales, JARs hash-pinned, RCON local, startup, enable, shutdown y limpieza |
+| Runtime Paper/Spigot | Adaptador inicial implementado | Servidores efímeros, JARs hash-pinned, RCON local, startup, enable, shutdown y limpieza; depende de artefactos/manifest fijados |
 | Clientes sintéticos | Adaptador inicial implementado | Chat, comandos, inventarios, slots, clicks, title/actionbar/bossbar, disconnect/reconnect |
-| Puente Bukkit de QA | Implementado | Consulta permisos y mundo reales, configura perfiles de permiso, world fixtures, métricas y limpieza |
-| GUI | Parcial | Aserciones de ventana/título/slots/cantidad/click; no hace aún un crawler autónomo de cada árbol GUI |
-| Fuzzing | Inicial | Corpus determinista de comandos con Unicode, límites, rutas y cadenas hostiles; no cubre todavía todos los paquetes/protocolos |
-| Perfiles de carga | Inicial | Comando explícito con jugadores sintéticos y frecuencia objetivo; presupuesto acotado y métricas al terminar |
-| Rendimiento | Parcial | Heap, hilos, tasks, entidades/chunks, Paper MSPT p95 y Spigot tick interval p95; faltan campañas largas con carga escalonada, CPU/GC/JFR attribution y comparación estadística de builds |
-| Reportes y procedencia | Implementado | JSON conforme al schema Universe, JUnit, logs/client events redactados, métricas, JFR disponible y SHA-256 |
-| Perfiles por dominio | Contrato implementado | Chat/economy/warp/games/cosmetics/admin/core/anticheat; los escenarios concretos del plugin deben proporcionarse y ejecutarse |
-| CI de Universe | Implementado | Schema AJV, catalog validation, build del puente, node self-tests y npm audit alto/crítico |
-| CodeQL | Aprobado en el último SHA validado | JavaScript y puente Java completaron CodeQL sin errores de workflow; esto analiza Universe, no el código de todos los plugins |
+| Puente Bukkit de QA | Implementado | Permisos reales, perfiles de actores, mundos fixture, contadores y fault injection SQLite confinado al sandbox |
+| GUI | Crawling declarativo inicial implementado | Recorre estados/rutas mediante rootCommand e allowlist explícita de nombres de ítems; límites de profundidad/estados/clicks; rutas stale fallan. No pulsa acciones arbitrarias ni descubre de forma mágica controles no declarados como navegación |
+| Fuzzing | Inicial | Corpus determinista de comandos con Unicode, límites, rutas y cadenas hostiles; todavía no es fuzzing de paquetes/protocolo |
+| Persistencia/chaos | Parcial | Inyección de bloqueo de escritura SQLite (BEGIN IMMEDIATE), liberación obligatoria, smoke test de bloqueo y recuperación. No cubre corrupción, disco lleno, corte de energía ni migraciones interrumpidas |
+| Perfiles de carga | Inicial | Comandos explícitos con jugadores sintéticos, tasa/tiempo acotados y verificación de dispatch |
+| Rendimiento | Parcial | Heap/non-heap, hilos, tasks, entidades/chunks, GC count/time, CPU process p95 aproximado, Paper MSPT p95 y Spigot tick interval p95; faltan campañas largas, atribución JFR y comparación estadística |
+| Poka-Yoke coverage | Implementado como gate | Cada dimensión obligatoria debe estar enlazada a escenario requerido o tener exención no aplicable justificada (mínimo 20 caracteres). No certifica que una prueba cubra todos los casos internos de esa dimensión |
+| Reportes y procedencia | Implementado | JSON conforme al schema Universe, JUnit, logs/client events redactados, métricas, JFR si se genera y SHA-256 |
+| Perfiles por dominio | Contrato implementado | Chat/economy/warp/games/cosmetics/admin/core/anticheat; cada plugin debe aportar inventario y escenarios concretos |
+| CI de Universe | Implementado | Schema AJV, catálogo, compilación del puente, smoke SQLite, autopruebas y npm audit alto/crítico |
+| CodeQL | Workflow añadido | Analiza JavaScript y puente Java del runner; el resultado debe consultarse para el SHA exacto |
 
-## Qué no se debe dar por certificado todavía
+## Qué sigue bloqueado antes de hablar de certificación
 
-1. **Plugins reales:** no se ha ejecutado aún un manifiesto v3 completo contra el JAR real de cada plugin en Paper y Spigot. El adaptador de runtime existe, pero necesita esos artefactos y manifiestos específicos para producir evidencia del plugin.
-2. **GUI exhaustiva:** falta descubrir automáticamente todos los menús/estados de cada plugin y recorrer todas las rutas con fixtures y rollback. Las aserciones actuales son declarativas.
-3. **Persistencia/chaos:** falta un adaptador de SQLite/JDBC/archivos que inyecte lock, corrupción, disco lleno, interrupción de migración, fallo durante commit y recuperación verificable.
-4. **Red/protocol abuse:** falta el adaptador de packet replay/rate flood específico; el fuzz actual actúa sobre comandos de jugador sintético.
-5. **Security per plugin:** CodeQL en Universe analiza el runner, no reemplaza SAST/SCA del código fuente de cada plugin. Cada plugin debe someter su propio source y dependencias a los workflows equivalentes.
-6. **Anticheat:** hace falta corpus de movimiento legítimo/abusivo, jitter/latencia/replay y medición FP/FN por implementación.
-7. **Integraciones externas:** los JARs presentes se validan por SHA; providers opcionales ausentes se registran, pero las matrices y fixtures de versiones/provider deben declararse por plugin.
-8. **Performance de producción:** una medición corta no prueba capacidad máxima. Hace falta cargar escalonadamente y sostener perfiles con players/actions, CPU, GC, heap allocation, MSPT p95/p99 y JFR.
+1. **Pilotos reales:** no se ha demostrado todavía la matriz completa contra dos plugins reales de dominios diferentes, con sus JARs y manifiestos, en Paper y Spigot.
+2. **GUI por plugin:** el crawler necesita root commands y allowlists reales del manifiesto. No equivale a recorrer de forma segura todos los botones/acciones de un plugin sin declarar sus fixtures.
+3. **Persistencia adicional:** SQLite lock y recovery smoke existen; faltan corrupción de DB, readonly, disco lleno, interrupción de migración/commit, recuperación después de restart y sistemas de persistencia distintos de SQLite.
+4. **Red/protocol abuse:** falta integración de packet replay/rate flood y fuzz específico de paquetes; el fuzz actual entra por comandos de jugador.
+5. **Security por plugin:** CodeQL en Universe analiza el runner, no reemplaza SAST/SCA del código fuente ni auditoría de cada plugin.
+6. **Anticheat:** falta corpus calibrado de movimiento legítimo/abusivo, jitter/latencia/replay y medición FP/FN por implementación.
+7. **Integraciones externas:** cada provider y versión requiere JAR fijado por SHA, fixture real y matriz de compatibilidad por plugin.
+8. **Performance de producción:** una prueba corta no demuestra capacidad máxima. Hace falta carga escalonada/soak, CPU/GC/allocation/JFR, MSPT p95/p99 y comparación de builds bajo el mismo entorno.
 
 ## Criterio de salida
 
-El PR del motor puede pasar a release solo después de que el CI de Universe esté verde, CodeQL haya terminado, el runner se pruebe contra dos plugins de dominios distintos y cada gate esté respaldado por artefactos con hash. Un plugin solo se marca listo para producción cuando su inventario real está completo y su runtime end-to-end pasa Paper y Spigot con el mismo JAR SHA-256.
+El motor no debe publicarse como release estable hasta que CI y CodeQL estén verdes en el mismo SHA, las autopruebas pasen, las evidencias sean completas y al menos dos plugins de dominios distintos superen Paper y Spigot con artefactos hash-pinned. Un plugin individual solo se marca listo cuando su inventario está completo y su propia matriz end-to-end pasa.
 
-El resultado siempre será una evaluación de alcance explícito y riesgo residual, nunca una promesa de cero defectos.
+El resultado es una evaluación de alcance y riesgo residual, nunca una promesa de cero defectos.
