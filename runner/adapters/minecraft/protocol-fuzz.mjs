@@ -68,7 +68,7 @@ export async function runLocalProtocolFuzz(server, options = {}, context = {}) {
     throw new Error("Protocol fuzz intervalMs must be between 50 and 1000.");
 
   const signal = context.signal;
-  const selected = Array.from({ length: maxCases }, (_, index) => CORPUS[index % CORPUS.length]);
+  const selected = CORPUS.slice(0, maxCases);
   const beforeLog = String(server.logText || "");
   const cases = [];
   const errors = [];
