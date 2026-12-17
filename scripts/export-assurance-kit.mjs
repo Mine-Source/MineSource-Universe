@@ -35,8 +35,9 @@ const kitReadme=[
 
 export function exportAssuranceKit(destination=path.join(repoRoot,"dist","minesource-assurance-kit")) {
   const target=path.resolve(destination);
-  if(target===repoRoot||repoRoot.startsWith(target+path.sep))
-    throw new Error("Export destination cannot be the repository root or one of its parent directories.");
+  const distRoot=path.join(repoRoot,"dist");
+  if(!target.startsWith(distRoot+path.sep))
+    throw new Error("Export destination must be a dedicated child directory inside the repository dist folder.");
   fs.rmSync(target,{recursive:true,force:true});
   fs.mkdirSync(target,{recursive:true});
   const copy=(source,relative)=>fs.cpSync(path.join(repoRoot,source),path.join(target,relative),{recursive:true});
