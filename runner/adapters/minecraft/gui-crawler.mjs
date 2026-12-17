@@ -1,0 +1,176 @@
+import crypto from "node:crypto";
+
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal?.aborted) return reject(signal.reason || new Error("GUI crawl aborted."));
+  const timer = setTimeout(done, ms);
+  function done() {
+    signal?.removeEventListener("abort", abort);
+    resolve();
+  }
+  function abort() {
+    clearTimeout(timer);
+    reject(signal.reason || new Error("GUI crawl aborted."));
+  }
+  signal?.addEventListener("abort", abort, { once: true });
+});
+
+function normalized(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+export function guiStateFingerprint(window) {
+  if (!window) return null;
+  const stable = {
+    title: normalized(window.title),
+    type: normalized(window.type),
+    slots: (window.slots || []).filter(Boolean).map(item => ({
+      slot: Number(item.slot),
+      name: normalized(item.name),
+      displayName: normalized(item.displayName || item.customName)
+    })).sort((a, b) => a.slot - b.slot)
+  };
+  return crypto.createHash("sha256").update(JSON.stringify(stable)).digest("hex");
+}
+
+function validateOptions(options) {
+  const rootCommand = String(options.rootCommand || "");
+  if (!/^\/[A-Za-z0-9_./ -]{1,120}$/.test(rootCommand) || /\s{2,}/.test(rootCommand))
+    throw new Error("GUI crawler requires a safe, explicit rootCommand.");
+  if (options.readOnlyNavigationOnly !== true)
+    throw new Error("GUI crawler is disabled unless readOnlyNavigationOnly is explicitly true.");
+  if (!Array.isArray(options.allowedItemNames) || options.allowedItemNames.length === 0)
+    throw new Error("GUI crawler requires an explicit allowlist of navigation item names.");
+  const allowed = new Set(options.allowedItemNames.map(normalized));
+  for (const name of allowed) {
+    if (!/^[a-z0-9_]+$/.test(name)) throw new Error("Invalid allowed GUI item name: " + name);
+  }
+  const maxStates = Number(options.maxStates ?? 80);
+  const maxDepth = Number(options.maxDepth ?? 5);
+  const maxClicks = Number(options.maxClicks ?? 500);
+  const waitMs = Number(options.waitMs ?? 250);
+  if (!Number.isInteger(maxStates) || maxStates < 1 || maxStates > 500) throw new Error("GUI maxStates must be between 1 and 500.");
+  if (!Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 10) throw new Error("GUI maxDepth must be between 0 and 10.");
+  if (!Number.isInteger(maxClicks) || maxClicks < 1 || maxClicks > 2000) throw new Error("GUI maxClicks must be between 1 and 2000.");
+  if (!Number.isInteger(waitMs) || waitMs < 50 || waitMs > 1500) throw new Error("GUI waitMs must be between 50 and 1500.");
+  return { rootCommand, allowed, maxStates, maxDepth, maxClicks, waitMs };
+}
+
+export async function crawlMinecraftGui(client, options = {}, context = {}) {
+  if (!client?.connected || typeof client.command !== "function" ||
+      typeof client.getWindow !== "function" || typeof client.clickSlot !== "function")
+    throw new Error("GUI crawler requires a connected synthetic Minecraft client.");
+  const config = validateOptions(options);
+  const signal = context.signal;
+  const queue = [{ path: [] }];
+  const visited = new Set();
+  const states = [];
+  const transitions = [];
+  const errors = [];
+  let clicks = 0;
+  let truncated = false;
+
+  const abort = () => {
+    if (signal?.aborted) throw signal.reason || new Error("GUI crawl aborted.");
+  };
+  const currentItem = (window, slot) => (window?.slots || []).find(item => item?.slot === slot);
+
+  async function openPath(path) {
+    abort();
+    if (client.getWindow()) await client.closeWindow?.(signal);
+    await client.command(config.rootCommand, config.waitMs, signal);
+    let window = client.getWindow();
+    if (!window) throw new Error("Root GUI did not open for command " + config.rootCommand);
+    for (const entry of path) {
+      abort();
+      const item = currentItem(window, entry.slot);
+      if (!item || normalized(item.name) !== entry.itemName)
+        throw new Error("GUI path became stale at slot " + entry.slot + "; expected " + entry.itemName);
+      await client.clickSlot(entry.slot, 0, 0, signal);
+      window = client.getWindow();
+      if (!window) throw new Error("GUI path closed unexpectedly at slot " + entry.slot);
+    }
+    return window;
+  }
+
+  while (queue.length > 0) {
+    abort();
+    const current = queue.shift();
+    let window;
+    try {
+      window = await openPath(current.path);
+    } catch (error) {
+      errors.push({ path: current.path.map(x => x.slot), message: String(error?.message || error) });
+      continue;
+    }
+    const fingerprint = guiStateFingerprint(window);
+    if (!fingerprint || visited.has(fingerprint)) continue;
+    visited.add(fingerprint);
+    const candidates = (window.slots || [])
+      .filter(item => item && config.allowed.has(normalized(item.name)))
+      .sort((a, b) => Number(a.slot) - Number(b.slot));
+    states.push({
+      fingerprint,
+      title: String(window.title || ""),
+      type: String(window.type || ""),
+      depth: current.path.length,
+      path: current.path.map(entry => entry.slot),
+      slotCount: (window.slots || []).length,
+      allowlistedNavigationSlots: candidates.map(item => Number(item.slot))
+    });
+
+    if (current.path.length >= config.maxDepth) {
+      if (candidates.length) truncated = true;
+      continue;
+    }
+
+    for (const candidate of candidates) {
+      abort();
+      if (clicks >= config.maxClicks) {
+        truncated = true;
+        break;
+      }
+      const slot = Number(candidate.slot);
+      const itemName = normalized(candidate.name);
+      let sourceWindow;
+      try {
+        sourceWindow = await openPath(current.path);
+        const currentCandidate = currentItem(sourceWindow, slot);
+        if (!currentCandidate || normalized(currentCandidate.name) !== itemName) {
+          errors.push({ path: [...current.path.map(x => x.slot), slot], message: "Allowlisted navigation item changed before click." });
+          continue;
+        }
+        await client.clickSlot(slot, 0, 0, signal);
+        clicks++;
+        const childWindow = client.getWindow();
+        const nextPath = [...current.path, { slot, itemName }];
+        if (!childWindow) {
+          transitions.push({ from: fingerprint, slot, itemName, terminal: true });
+          continue;
+        }
+        const childFingerprint = guiStateFingerprint(childWindow);
+        transitions.push({ from: fingerprint, to: childFingerprint, slot, itemName, terminal: false });
+        if (!visited.has(childFingerprint)) {
+          if (states.length + queue.length >= config.maxStates) truncated = true;
+          else queue.push({ path: nextPath });
+        }
+      } catch (error) {
+        errors.push({
+          path: [...current.path.map(x => x.slot), slot],
+          message: String(error?.message || error)
+        });
+      }
+    }
+  }
+
+  const result = {
+    rootCommand: config.rootCommand,
+    states,
+    transitions,
+    errors,
+    clicks,
+    limits: { maxStates: config.maxStates, maxDepth: config.maxDepth, maxClicks: config.maxClicks },
+    truncated,
+    passed: states.length > 0 && errors.length === 0 && !truncated
+  };
+  return result;
+}
