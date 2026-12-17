@@ -115,6 +115,9 @@ export async function crawlMinecraftGui(client, options = {}, context = {}) {
 
     for (const candidate of candidates) {
       abort();
+      // Once all state slots are occupied, do not click more controls just to
+      // discover pages that cannot be recorded within the configured budget.
+      if (states.length + queue.length >= config.maxStates) { truncated = true; break; }
       if (clicks >= config.maxClicks) { truncated = true; break; }
       const slot = Number(candidate.slot), itemName = normalized(candidate.name);
       const itemFingerprint = guiItemFingerprint(candidate);
