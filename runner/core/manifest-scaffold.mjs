@@ -90,6 +90,22 @@ export function scaffoldManifest({template,descriptor,pluginId,repository,domain
   if(selected.includes("items")) manifest.inventory.configuration=[{
     id:"item-limits",description:"Item and inventory boundary configuration.",risk:"medium",tests:scenariosByCapability.get("items")
   }];
+  const requiredSurfaces=unique(selected.flatMap(capability=>profile.capabilities[capability].inventory));
+  const surfaceFallbackScenario={
+    commands:commandScenario,permissions:permissionScenario,integrations:integrationScenario
+  };
+  for(const surface of requiredSurfaces) {
+    if(manifest.inventory[surface].length) continue;
+    const linked=unique(selected.filter(capability=>profile.capabilities[capability].inventory.includes(surface))
+      .flatMap(capability=>scenariosByCapability.get(capability)));
+    const fallback=surfaceFallbackScenario[surface]||addScenario("inventory-"+surface+"-smoke");
+    manifest.inventory[surface].push({
+      id:"todo-"+surface,
+      description:"TODO: replace this placeholder with the complete "+surface+" inventory from the plugin source and runtime.",
+      risk:["gui","integrations","publicApis","messageSources"].includes(surface)?"high":"medium",
+      tests:unique([...linked,fallback])
+    });
+  }
   manifest.scenarios=[...scenarios.values()].map(scenario=>({
     ...scenario,platforms:requiredPlatformNames.length?requiredPlatformNames:undefined
   }));
