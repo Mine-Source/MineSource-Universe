@@ -101,3 +101,33 @@ test("explicit failed step observations block a scenario and still execute clean
   assert.equal(cleaned,true);
   assert.ok(result.errors.some(error=>error.includes("explicit failure")));
 });
+
+
+test("cleanup timeout aborts its operation and blocks later cleanup actions",async()=>{
+  let cleanupAborted=false;
+  let secondCleanupStarted=false;
+  const result=await executeScenario({
+    id:"cleanup-timeout",domain:"functional",stateChanges:true,
+    assertions:["state-restored"],cleanup:["restore-world","release-lock"],
+    steps:[{id:"mutate",action:"mutate",actor:"admin"}]
+  },{
+    execute:async()=>true,
+    assert:async()=>true,
+    cleanup:async(action,_scenario,context)=>{
+      if(action==="restore-world") {
+        await new Promise((resolve,reject)=>{
+          context.signal.addEventListener("abort",()=>{
+            cleanupAborted=true;
+            reject(context.signal.reason||new Error("cleanup aborted"));
+          },{once:true});
+        });
+      }
+      if(action==="release-lock") secondCleanupStarted=true;
+    }
+  },{}, {stepTimeoutSeconds:1,cleanupTimeoutSeconds:1});
+  assert.equal(result.status,"failed");
+  assert.equal(cleanupAborted,true);
+  assert.equal(secondCleanupStarted,false);
+  assert.equal(result.cleanup.length,1);
+  assert.equal(result.cleanup[0].status,"failed");
+});
