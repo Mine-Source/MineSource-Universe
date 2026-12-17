@@ -31,7 +31,7 @@ const kitReadme=[
 "Desde la raíz del kit, ejecuta npm install --prefix runner, node --test runner/tests/*.test.mjs y node runner/cli.mjs validate .github/qa/production-assurance.json.",
 "",
 "El workflow crea servidores efímeros aislados, usa artefactos con SHA-256 fijado y adjunta evidencias. Un resultado PASS solo cubre el alcance declarado y ejecutado; no promete ausencia absoluta de defectos."
-].join("\\n");
+].join("\n");
 
 export function exportAssuranceKit(destination=path.join(repoRoot,"dist","minesource-assurance-kit")) {
   const target=path.resolve(destination);
