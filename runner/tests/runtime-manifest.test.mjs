@@ -186,3 +186,11 @@ test("runtime rejects a load profile longer than the scenario timeout",()=>{
   }});
   assert.ok(result.some(error=>error.includes("cannot exceed execution.timeouts.scenarioSeconds")));
 });
+
+test("required runtime scenarios cannot exclude either mandatory server platform",()=>{
+  const result=validateRuntimeManifest({
+    plugin:{name:"Test"},platforms,execution:baseExecution,
+    scenarios:[{...scenarios[0],platforms:["Paper"]}],performance
+  });
+  assert.ok(result.some(error=>error.includes("must run on both Paper and Spigot")));
+});
