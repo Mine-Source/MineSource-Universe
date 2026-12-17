@@ -26,15 +26,31 @@ export function finalizeReport(report, requiredEvidence = []) {
   report.summary.failed=report.checks.filter(c=>c.status==="failed").length;
   report.summary.skipped=report.checks.filter(c=>c.status==="skipped").length;
   report.summary.blocked=report.checks.filter(c=>c.status==="blocked").length;
-  const validHashes=report.evidence.filter(e=>/^[a-f0-9]{64}$/i.test(String(e.sha256||"")));
-  const evidenceIds=new Set(validHashes.map(e=>e.id));
+  const evidenceIds=new Set();
+  const invalidEvidence=[];
+  const validHashes=[];
+  for(const item of report.evidence) {
+    if(!item||typeof item.id!=="string"||!item.id.trim()||typeof item.name!=="string"||!item.name.trim()||
+       !/^[a-f0-9]{64}$/i.test(String(item.sha256||""))) {
+      invalidEvidence.push(String(item?.id||"unknown"));
+      continue;
+    }
+    if(evidenceIds.has(item.id)) {
+      invalidEvidence.push(item.id);
+      continue;
+    }
+    evidenceIds.add(item.id);
+    validHashes.push(item);
+  }
   const missingEvidence=requiredEvidence.filter(name=>!validHashes.some(e=>e.name===name));
   const orphanedPassedChecks=report.checks.filter(c=>c.status==="passed"&&!evidenceIds.has(c.evidence)).map(c=>c.id);
   const requiredFailures=report.checks.filter(c=>c.required&&c.status!=="passed");
   const hasRequiredChecks=report.checks.some(c=>c.required);
   report.missingEvidence=missingEvidence;
+  report.invalidEvidence=[...new Set(invalidEvidence)];
   report.orphanedPassedChecks=orphanedPassedChecks;
-  report.status=hasRequiredChecks&&requiredFailures.length===0&&missingEvidence.length===0&&orphanedPassedChecks.length===0?"PASSED":"BLOCKED";
+  report.status=hasRequiredChecks&&requiredFailures.length===0&&missingEvidence.length===0&&
+    report.invalidEvidence.length===0&&orphanedPassedChecks.length===0?"PASSED":"BLOCKED";
   report.finishedAt=new Date().toISOString();
   return report;
 }
@@ -112,6 +128,15 @@ export function toAssuranceReport(report,environment={}) {
       status:"blocked",
       assertions:report.orphanedPassedChecks.map(id=>({
         id:"orphaned:"+id,status:"blocked",message:"Passed check has no hash-verified evidence reference: "+id
+      }))
+    });
+  }
+  if((report.invalidEvidence||[]).length>0) {
+    gates.push({
+      id:"evidence.integrity",
+      status:"blocked",
+      assertions:report.invalidEvidence.map(id=>({
+        id:"invalid:"+id,status:"blocked",message:"Evidence entry has a missing, duplicate or invalid identity/hash: "+id
       }))
     });
   }
