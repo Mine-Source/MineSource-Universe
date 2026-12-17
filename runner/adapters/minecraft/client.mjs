@@ -97,6 +97,11 @@ export class SyntheticMinecraftClient {
           throw new Error(this.options.username+" spawn timeout");
         })
       ]);
+    } catch(error) {
+      this.connected=false;
+      try { bot.quit("QA connection failed"); } catch {}
+      if(this.bot===bot) this.bot=null;
+      throw error;
     } finally {
       timeoutController.abort();
       signal?.removeEventListener("abort",outerAbort);
