@@ -70,27 +70,31 @@ public final class SqliteLockSmokeTest {
             }
             if (!writeBlocked) throw new AssertionError("Competing SQLite write was not blocked.");
 
-            // Simulate an interrupted migration/commit: the connection closes while
-            // a write transaction is open. SQLite must roll it back and remain usable.
-            try (Connection interrupted = DriverManager.getConnection("jdbc:sqlite:" + database)) {
+            // Simulate an interrupted migration/commit on a separate disposable DB:
+            // the connection closes while a write transaction is open.
+            Path interruptedDatabase = root.resolve("plugins/InterruptedPlugin/data.db");
+            createDatabase(interruptedDatabase);
+            try (Connection interrupted = DriverManager.getConnection("jdbc:sqlite:" + interruptedDatabase)) {
                 try (Statement statement = interrupted.createStatement()) {
                     statement.execute("PRAGMA busy_timeout=0");
                     statement.execute("BEGIN IMMEDIATE");
                     statement.executeUpdate("INSERT INTO sample(value) VALUES ('interrupted-transaction')");
                 }
             }
-            try (Connection verify = DriverManager.getConnection("jdbc:sqlite:" + database);
+            try (Connection verify = DriverManager.getConnection("jdbc:sqlite:" + interruptedDatabase);
                  Statement statement = verify.createStatement();
                  ResultSet rows = statement.executeQuery(
                      "SELECT COUNT(*) FROM sample WHERE value='interrupted-transaction'")) {
                 if (!rows.next() || rows.getInt(1) != 0)
                     throw new AssertionError("An abandoned SQLite transaction was not rolled back.");
-                try (ResultSet check = statement.executeQuery("PRAGMA quick_check(1)")) {
-                    if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
-                        throw new AssertionError("SQLite integrity check failed after an abandoned transaction.");
-                }
             }
-            locks.acquire("after-interrupted-transaction", "plugins/SmokePlugin/data.db");
+            try (Connection verify = DriverManager.getConnection("jdbc:sqlite:" + interruptedDatabase);
+                 Statement statement = verify.createStatement();
+                 ResultSet check = statement.executeQuery("PRAGMA quick_check(1)")) {
+                if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
+                    throw new AssertionError("SQLite integrity check failed after an abandoned transaction.");
+            }
+            locks.acquire("after-interrupted-transaction", "plugins/InterruptedPlugin/data.db");
             if (!locks.release("after-interrupted-transaction"))
                 throw new AssertionError("SQLite lock could not be reacquired after an interrupted transaction.");
 
