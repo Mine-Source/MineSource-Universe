@@ -106,10 +106,22 @@ jobs:
             echo "spigot_buildtools_sha256 must be a 64-character SHA-256." >&2
             exit 1
           fi
+          BUILDTOOLS_MAX_BYTES=134217728
+          BUILDTOOLS_TMP=$(mktemp "$GITHUB_WORKSPACE/.minesource-universe/BuildTools.jar.XXXXXX")
+          trap 'rm -f "$BUILDTOOLS_TMP"' EXIT
           curl --fail --location --silent --show-error \
+            --proto '=https' --proto-redir '=https' --max-redirs 3 \
+            --connect-timeout 20 --max-time 180 --max-filesize "$BUILDTOOLS_MAX_BYTES" \
             https://www.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar \
-            --output .minesource-universe/BuildTools.jar
-          printf '%s  %s\n' "$BUILDTOOLS_SHA256" .minesource-universe/BuildTools.jar | sha256sum --check --status
+            --output "$BUILDTOOLS_TMP"
+          BUILDTOOLS_SIZE=$(stat -c '%s' "$BUILDTOOLS_TMP")
+          if (( BUILDTOOLS_SIZE == 0 || BUILDTOOLS_SIZE > BUILDTOOLS_MAX_BYTES )); then
+            echo "BuildTools.jar is empty or exceeds the 128 MiB limit." >&2
+            exit 1
+          fi
+          printf '%s  %s\\n' "$BUILDTOOLS_SHA256" "$BUILDTOOLS_TMP" | sha256sum --check --status
+          mv "$BUILDTOOLS_TMP" .minesource-universe/BuildTools.jar
+          trap - EXIT
           node .minesource-universe/runner/tools/provision-servers.mjs \
             "$MINECRAFT_VERSION" \
             "$GITHUB_WORKSPACE/.minesource-universe/runtime-artifacts" \
