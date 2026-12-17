@@ -4,14 +4,14 @@ MineSource-Universe es el hogar permanente del motor de QA. Los plugins no manti
 
 ## Estado de implementación
 
-Consultar [estado de implementación y gates](../docs/runner-implementation-status.md). El motor v3 ya contiene un validador fail-closed, ejecución de escenarios con timeout/cleanup, políticas de mensajes por audiencia y canal, descubrimiento estático de descriptores JAR, servidores efímeros Paper/Spigot, jugadores sintéticos, puente Bukkit de QA, pruebas GUI declarativas, fuzzing de comandos, perfiles de carga y reportes normalizados con hashes.
+Consultar [estado de implementación y gates](../docs/runner-implementation-status.md). El motor v3 ya contiene un validador fail-closed, ejecución de escenarios con timeout/cleanup, políticas de mensajes por audiencia y canal, descubrimiento estático de descriptores JAR, servidores Bukkit efímeros (Paper, Spigot y Purpur según la matriz declarada), jugadores sintéticos, puente Bukkit de QA, pruebas GUI declarativas, fuzzing de comandos, perfiles de carga y reportes normalizados con hashes.
 
 **Una suite verde del runner no certifica por sí sola los ocho plugins ni garantiza ausencia de defectos.** Antes de anunciar un plugin como listo para producción se exige una ejecución end-to-end con su JAR real y manifiesto completo en ambos servidores, además de sus adaptadores de dominio y evidencia.
 
 ## Componentes implementados
 
 - `core/`: contratos, validación, escenarios, mensajería, privacidad, reportes, descubrimiento JAR, perfiles por capacidades e identidades sintéticas.
-- `adapters/minecraft/`: Paper/Spigot efímeros, RCON aislado, cliente Mineflayer, fixtures de mundos, permisos Bukkit reales, GUI, fuzzing y métricas de runtime.
+- `adapters/minecraft/`: Paper/Spigot/Purpur efímeros según los targets declarados, RCON aislado, cliente Mineflayer, fixtures de mundos, permisos Bukkit reales, GUI, fuzzing y métricas de runtime.
 - `tools/`: aprovisionamiento versionado de Paper estable, BuildTools/Spigot con hash fijado y compilación del puente.
 - `tests/`: autopruebas del motor, routing, JAR discovery, GUI, fuzzing, métricas, shutdown, proveedores, identidades, perfiles de dominio y reportes.
 - `reporters`: JSON normalizado conforme a `schemas/assurance-report.schema.json`, JUnit XML, logs/client events redactados, métricas, JFR y SHA-256.
@@ -34,7 +34,7 @@ Desde la raíz del repositorio:
     node runner/cli.mjs discover ruta/al/plugin.jar ruta/al/manifest-v3.json
     node runner/adapters/minecraft/runtime.mjs ruta/al/manifest-v3.json ruta/al/plugin.jar evidencias/
 
-El runtime requiere JARs de servidor Paper y Spigot fijados por SHA-256, una versión de Java compatible con cada servidor, el puente de QA compilado y hash verificado, clientes sintéticos compatibles con la versión indicada, y cualquier provider requerido con hash fijado.
+El runtime requiere un JAR y SHA-256 para cada plataforma Bukkit requerida por el manifiesto, una versión de Java compatible con cada servidor, el puente de QA compilado y hash verificado, clientes sintéticos compatibles con la versión indicada, y cualquier provider requerido con hash fijado.
 
 ## Aprovisionamiento de servidores
 
@@ -49,9 +49,9 @@ Paper se resuelve desde el API oficial solo con builds estables y checksum. Spig
 3. Cada salida declara audiencia y canal: consola RCON, log de proceso, privado, público, actionbar, title, bossbar o silencioso.
 4. Mensajes privados nunca llegan a terceros; datos sensibles se redactan antes de persistir evidencias.
 5. Fuzzing y ataques solo contra servidores efímeros locales, identidades sintéticas y datos desechables.
-6. El mismo SHA-256 del plugin se prueba en Paper y Spigot.
+6. El mismo SHA-256 del plugin se prueba en todas las plataformas que el manifiesto declara como requeridas.
 7. Cualquier parada forzada, cleanup fallido, proceso superviviente o pérdida de evidencia bloquea el resultado.
-8. Paper MSPT p95 y Spigot tick-interval p95 se miden y reportan como señales distintas.
+8. Paper/Purpur MSPT p95 y Spigot tick-interval p95 se miden y reportan como señales distintas.
 9. Las capacidades de un plugin activan escenarios de dominio; las funciones que no existan no se inventan ni se exigen.
 10. Ningún reporte implica “cero errores”; incluye alcance, resultados y riesgos residuales.
 
