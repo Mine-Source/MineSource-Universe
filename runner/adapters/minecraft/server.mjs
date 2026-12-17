@@ -113,6 +113,8 @@ export class EphemeralMinecraftServer {
     };
     this.process.stdout.on("data",append);
     this.process.stderr.on("data",append);
+    this.process.once("spawn",()=>{ this.processSpawned=true; });
+    this.process.once("close",()=>{ this.processClosed=true; });
     this.process.on("error",error=>{ this.processError=error; append("\nQA_PROCESS_ERROR "+(error.stack||error)+"\n"); });
     await waitFor(()=>{
       if(this.processError) throw new Error(platform+" process failed to start: "+this.processError.message);
