@@ -148,8 +148,9 @@ export function parseBridgeInfo(response,expectedApiVersion) {
 }
 
 export function evaluatePerformanceDelta(platform,baseline,current,budgets) {
-  const metricName=platform==="Paper"?"msptP95":"tickIntervalP95Ms";
-  const budgetName=platform==="Paper"?"maxMsptDeltaP95":"maxTickIntervalDeltaP95Ms";
+  const spigotLike=platform==="Spigot";
+  const metricName=spigotLike?"tickIntervalP95Ms":"msptP95";
+  const budgetName=spigotLike?"maxTickIntervalDeltaP95Ms":"maxMsptDeltaP95";
   const budget=Number(budgets?.[budgetName]);
   const before=Number(baseline?.[metricName]);
   const after=Number(current?.[metricName]);
