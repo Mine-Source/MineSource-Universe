@@ -19,13 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Set up Java 21 for Bukkit bridge compilation
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -43,6 +43,8 @@ jobs:
         run: npm install --prefix runner --ignore-scripts --no-audit --no-fund
       - name: Compile the QA Bukkit bridge
         run: node runner/tools/build-permission-bridge.mjs 1.21.11-R0.1-SNAPSHOT
+      - name: Audit runner dependencies for high and critical vulnerabilities
+        run: npm audit --prefix runner --audit-level=high
       - name: Run universal runner self-tests
         run: node --test runner/tests/*.test.mjs
       - name: Validate JSON syntax
