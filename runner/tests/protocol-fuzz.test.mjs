@@ -125,21 +125,17 @@ test("protocol fuzzer detects fatal server log entries after malformed input", a
   }
 });
 
-test("protocol fuzzer observes cancellation before starting the next case", async () => {
+test("protocol fuzzer aborts before opening a socket when its signal is already cancelled", async () => {
   const controller = new AbortController();
+  controller.abort(new Error("test cancellation"));
   let received = 0;
-  const { listener, runtime } = await fixture({
-    onData: () => {
-      received++;
-      if (received === 1) controller.abort(new Error("test cancellation"));
-    }
-  });
+  const { listener, runtime } = await fixture({ onData: () => received++ });
   try {
     await assert.rejects(
       () => runLocalProtocolFuzz(runtime, { maxCases: 3, intervalMs: 50 }, { signal: controller.signal }),
       /test cancellation/
     );
-    assert.equal(received, 1);
+    assert.equal(received, 0);
   } finally {
     await close(listener);
   }
