@@ -407,7 +407,7 @@ export function validateRuntimeManifest(manifest) {
         errors.push(scenario.id+" console-command must use the console actor.");
       if(step.action==="protocol-fuzz") {
         if(step.actor!=="console") errors.push(scenario.id+" protocol-fuzz must use the console actor.");
-        const limits=[["maxCases",1,64],["timeoutMs",100,5000],["intervalMs",50,1000]];
+        const limits=[["maxCases",1,6],["timeoutMs",100,5000],["intervalMs",50,1000]];
         for(const [key,min,max] of limits) if(step[key]!==undefined&&(!Number.isInteger(step[key])||step[key]<min||step[key]>max))
           errors.push(scenario.id+" protocol-fuzz "+key+" must be between "+min+" and "+max+".");
       }
