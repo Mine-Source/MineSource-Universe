@@ -29,7 +29,7 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 1. **Pilotos reales:** no se ha demostrado todavía la matriz completa contra dos plugins reales de dominios diferentes, con sus JARs y manifiestos, en Paper y Spigot.
 2. **GUI por plugin:** el crawler necesita root commands y allowlists reales del manifiesto. No equivale a recorrer de forma segura todos los botones/acciones de un plugin sin declarar sus fixtures.
 3. **Persistencia adicional:** SQLite lock/recovery smoke ampliado cubre bloqueo concurrente, límites y cleanup; faltan corrupción de DB, readonly, disco lleno, interrupción de migración/commit, recuperación después de restart y sistemas de persistencia distintos de SQLite.
-4. **Red/protocol abuse:** ya hay una batería pequeña de handshakes malformados contra el puerto loopback del servidor efímero, con límite de seis casos y tasa acotada. Falta packet replay, variación de estados/protocolos, rate flood controlado y cobertura amplia de paquetes.
+4. **Red/protocol abuse:** ya hay 19 casos únicos de handshake/frames malformados contra el puerto loopback del servidor efímero, con límites de casos, bytes, timeout, duración total y cancelación. Falta packet replay, variación más amplia de estados/protocolos, rate flood controlado y cobertura de paquetes.
 5. **Security por plugin:** CodeQL en Universe analiza el runner, no reemplaza SAST/SCA del código fuente ni auditoría de cada plugin.
 6. **Anticheat:** falta corpus calibrado de movimiento legítimo/abusivo, jitter/latencia/replay y medición FP/FN por implementación.
 7. **Integraciones externas:** cada provider y versión requiere JAR fijado por SHA, fixture real y matriz de compatibilidad por plugin.
