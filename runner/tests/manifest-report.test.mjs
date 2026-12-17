@@ -106,3 +106,23 @@ test("assurance serializer refuses a forged PASSED status with invalid evidence 
   assert.equal(normalized.run.status,"blocked");
   assert.equal(normalized.summary.passed,1);
 });
+
+
+test("duplicate evidence identities block assurance publication",()=>{
+  const report=createReport({
+    repository:"Mine-Source/Source-Test",
+    commit:"1".repeat(40),
+    artifactSha256:"2".repeat(64)
+  },{version:"0.1.0"});
+  report.evidence.push(
+    {id:"same-log",name:"serverLogs",sha256:"a".repeat(64)},
+    {id:"same-log",name:"serverLogs",sha256:"b".repeat(64)}
+  );
+  addCheck(report,{id:"runtime.paper",status:"passed",evidence:"same-log"});
+  finalizeReport(report,["serverLogs"]);
+  assert.equal(report.status,"BLOCKED");
+  assert.deepEqual(report.invalidEvidence,["same-log"]);
+  const normalized=toAssuranceReport(report,{});
+  assert.equal(normalized.run.status,"blocked");
+  assert.ok(normalized.gates.some(g=>g.id==="evidence.integrity"));
+});
