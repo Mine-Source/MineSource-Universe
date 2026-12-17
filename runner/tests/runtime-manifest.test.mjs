@@ -271,3 +271,28 @@ test("additional resource budgets pass within declared limits",()=>{
   );
   assert.equal(result.passed,true);
 });
+
+
+test("runtime manifest requires persistence lock scenarios to release their lock",()=>{
+  const scenario={
+    id:"database-lock",required:true,stateChanges:true,
+    steps:[{id:"lock",actor:"console",action:"persistence-lock",lockId:"test-lock",databasePath:"plugins/TestPlugin/data.db"}],
+    assertions:["console-log-contains:lock test"],
+    cleanup:[]
+  };
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+    scenarios:[scenario],performance});
+  assert.ok(result.some(error=>error.includes("matching persistence-unlock cleanup")));
+});
+
+test("runtime manifest rejects SQLite fault paths with traversal segments",()=>{
+  const scenario={
+    id:"database-lock",required:true,stateChanges:true,
+    steps:[{id:"lock",actor:"console",action:"persistence-lock",lockId:"test-lock",databasePath:"plugins/../outside.db"}],
+    assertions:["scenario-precondition:console"],
+    cleanup:["persistence-unlock:test-lock"]
+  };
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+    scenarios:[scenario],performance});
+  assert.ok(result.some(error=>error.includes("existing database path inside plugins")));
+});
