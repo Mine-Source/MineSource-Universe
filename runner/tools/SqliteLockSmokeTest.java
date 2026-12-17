@@ -45,6 +45,7 @@ public final class SqliteLockSmokeTest {
         Path root = Files.createTempDirectory("minesource-sqlite-lock-smoke-");
         Path database = root.resolve("plugins/SmokePlugin/data.db");
         Path outside = null;
+        boolean symlinkEscapeTested = false;
         try {
             Class.forName("org.sqlite.JDBC");
             createDatabase(database);
@@ -99,6 +100,7 @@ public final class SqliteLockSmokeTest {
                 Files.createSymbolicLink(link, outside);
                 if (!rejects(() -> locks.acquire("symlink-escape", "plugins/LinkPlugin/external.db")))
                     throw new AssertionError("SQLite symlink escaping the sandbox was accepted.");
+                symlinkEscapeTested = true;
             } catch (UnsupportedOperationException | IOException unavailable) {
                 // Some Windows CI environments do not grant symlink creation privileges.
             }
@@ -127,6 +129,10 @@ public final class SqliteLockSmokeTest {
             if (restarted.activeCount() != 1) throw new AssertionError("SQLite lock was not reacquired after restart.");
             if (!restarted.release("restart-lock")) throw new AssertionError("Restarted lock could not be released.");
             restarted.close();
+            System.out.println(symlinkEscapeTested
+                ? "MSQA_SQLITE_SYMLINK_ESCAPE_PASS"
+                : "MSQA_SQLITE_SYMLINK_ESCAPE_SKIP: OS permissions do not allow symlink creation");
+            System.out.println("MSQA_SQLITE_CORRUPTION_REJECTION_PASS");
             System.out.println("MSQA_SQLITE_LOCK_SMOKE_PASS");
         } finally {
             try (var files = Files.walk(root)) {
