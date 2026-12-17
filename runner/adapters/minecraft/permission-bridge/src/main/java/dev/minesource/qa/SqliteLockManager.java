@@ -38,7 +38,7 @@ public final class SqliteLockManager implements AutoCloseable {
         } catch (InvalidPathException exception) {
             throw new IllegalArgumentException("Invalid SQLite database path.", exception);
         }
-        if (relative.isAbsolute() || relativePath == null || relativePath.contains("\\") ||
+        if (relative.isAbsolute() || relativePath.contains("\\\\") ||
                 relativePath.startsWith("/") || relativePath.contains(":"))
             throw new IllegalArgumentException("SQLite database path must be relative to the ephemeral server.");
         for (Path part : relative) {
@@ -68,16 +68,19 @@ public final class SqliteLockManager implements AutoCloseable {
             return database.toString();
         } catch (Exception exception) {
             if (connection != null) {
-                try { connection.close(); } catch (Exception ignored) { }
+                try { connection.close(); } catch (Exception closeFailure) {
+                    exception.addSuppressed(closeFailure);
+                }
             }
             throw exception;
         }
     }
 
     public synchronized boolean release(String lockId) throws Exception {
-        Connection connection = activeLocks.remove(lockId);
+        Connection connection = activeLocks.get(lockId);
         if (connection == null) return false;
         connection.close();
+        activeLocks.remove(lockId);
         return true;
     }
 
@@ -86,10 +89,19 @@ public final class SqliteLockManager implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
-        for (Connection connection : activeLocks.values()) {
-            try { connection.close(); } catch (Exception ignored) { }
+    public synchronized void close() throws Exception {
+        Exception failure = null;
+        var iterator = activeLocks.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, Connection> entry = iterator.next();
+            try {
+                entry.getValue().close();
+                iterator.remove();
+            } catch (Exception exception) {
+                if (failure == null) failure = exception;
+                else failure.addSuppressed(exception);
+            }
         }
-        activeLocks.clear();
+        if (failure != null) throw failure;
     }
 }
