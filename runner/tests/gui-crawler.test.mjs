@@ -135,3 +135,42 @@ test("GUI crawler never exceeds maxStates when a page exposes many navigation en
   assert.equal(result.truncated, true);
   assert.equal(result.passed, false);
 });
+
+test("GUI crawler refuses a navigation item whose identity changes before click", async () => {
+  let opens = 0, clicks = 0, current = null;
+  const client = {
+    connected: true,
+    command: async () => {
+      opens++;
+      current = { title: "Main", type: "chest", slots: [{ slot: 0, name: opens === 1 ? "compass" : "barrier" }] };
+    },
+    getWindow: () => current,
+    closeWindow: async () => { current = null; },
+    clickSlot: async () => { clicks++; }
+  };
+  const result = await crawlMinecraftGui(client, {
+    rootCommand: "/menu", readOnlyNavigationOnly: true, allowedItemNames: ["compass"],
+    maxStates: 5, maxDepth: 3, maxClicks: 10, waitMs: 50
+  });
+  assert.equal(clicks, 0);
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0].message, /identity changed before click/);
+  assert.equal(result.passed, false);
+});
+
+test("GUI crawler honors cancellation before issuing the root command", async () => {
+  const controller = new AbortController();
+  controller.abort(new Error("crawl cancelled"));
+  let commands = 0;
+  const client = fixture();
+  const original = client.command;
+  client.command = async (...args) => { commands++; return original(...args); };
+  await assert.rejects(
+    () => crawlMinecraftGui(client, {
+      rootCommand: "/menu", readOnlyNavigationOnly: true, allowedItemNames: ["compass"],
+      maxStates: 5, maxDepth: 3, maxClicks: 10, waitMs: 50
+    }, { signal: controller.signal }),
+    /crawl cancelled/
+  );
+  assert.equal(commands, 0);
+});
