@@ -107,6 +107,11 @@ test("Paper performance gate compares actual MSPT p95",()=>{
   assert.equal(result.metricName,"msptP95");
   assert.equal(result.deltaMs,2);
 });
+test("Purpur performance gate uses Paper MSPT semantics",()=>{
+  const result=evaluatePerformanceDelta("Purpur",{msptP95:18},{msptP95:20},{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:100});
+  assert.equal(result.passed,true);
+  assert.equal(result.metricName,"msptP95");
+});
 test("Spigot performance gate uses its own tick interval budget, not MSPT",()=>{
   const result=evaluatePerformanceDelta("Spigot",{tickIntervalP95Ms:50},{tickIntervalP95Ms:56},{maxMsptDeltaP95:100,maxTickIntervalDeltaP95Ms:5});
   assert.equal(result.passed,false);
