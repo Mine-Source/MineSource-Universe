@@ -22,28 +22,29 @@ const baseExecution={
 };
 const scenarios=[{id:"smoke",required:true,stateChanges:false,steps:[{id:"wait",actor:"actor1",action:"wait",durationMs:1}],
   assertions:["actor-connected:actor1"]}];
+const artifact={sha256:"a".repeat(64)};
 const performance={budgets:{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5,maxHeapDeltaMb:128,maxTaskLeakCount:0,
   maxGcCollectionsDelta:100,maxProcessCpuLoadP95:0.98}};
 
 test("runtime manifest requires both Paper and Spigot server hashes",()=>{
-  const result=validateRuntimeManifest({platforms:platforms.slice(0,1),execution:{actors:[]},performance});
+  const result=validateRuntimeManifest({artifact,platforms:platforms.slice(0,1),execution:{actors:[]},performance});
   assert.ok(result.some(e=>e.includes("Spigot")));
 });
 test("runtime manifest requires console/admin/issuer/target/bystander/player roles",()=>{
-  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors:baseActors.filter(a=>a.role!=="target")},scenarios,performance});
+  const result=validateRuntimeManifest({artifact,platforms,execution:{...baseExecution,actors:baseActors.filter(a=>a.role!=="target")},scenarios,performance});
   assert.ok(result.some(e=>e.includes("target")));
 });
 test("runtime manifest accepts pinned Paper and Spigot plus privacy actors",()=>{
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,performance});
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,performance});
   assert.deepEqual(result,[]);
 });
 test("runtime manifest rejects duplicate normalized usernames",()=>{
   const actors=[...baseActors,{id:"actor-0",role:"player",permissions:[]}];
-  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors},scenarios,performance});
+  const result=validateRuntimeManifest({artifact,platforms,execution:{...baseExecution,actors},scenarios,performance});
   assert.ok(result.some(e=>e.includes("collide")));
 });
 test("runtime manifest requires bridge SHA and executable assertions",()=>{
-  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,permissionBridgeSha256:"bad"},scenarios:[{...scenarios[0],assertions:[]}],performance});
+  const result=validateRuntimeManifest({artifact,platforms,execution:{...baseExecution,permissionBridgeSha256:"bad"},scenarios:[{...scenarios[0],assertions:[]}],performance});
   assert.ok(result.some(e=>e.includes("permissionBridgeSha256")));
   assert.ok(result.some(e=>e.includes("no assertions")));
 });
@@ -158,7 +159,7 @@ test("support providers are only installed after exact SHA-256 verification",()=
 
 test("runtime manifest reports unusable synthetic actor IDs without throwing",()=>{
   const actors=[...baseActors,{id:"___---",role:"player",permissions:[]}];
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:{...baseExecution,actors},scenarios,performance});
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:{...baseExecution,actors},scenarios,performance});
   assert.ok(result.some(error=>error.includes("Invalid synthetic actor ID")));
 });
 
@@ -189,7 +190,7 @@ test("synthetic load profile stops immediately after its abort signal fires",asy
 });
 test("runtime rejects a load profile longer than the scenario timeout",()=>{
   const slow={...baseExecution,timeouts:{...baseExecution.timeouts,scenarioSeconds:10}};
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:slow,scenarios,performance:{
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:slow,scenarios,performance:{
     ...performance,loadProfiles:[{id:"too-long",players:1,actorIds:["actor1"],command:"/help",durationSeconds:20,actionsPerSecond:1}]
   }});
   assert.ok(result.some(error=>error.includes("cannot exceed execution.timeouts.scenarioSeconds")));
@@ -287,7 +288,7 @@ test("runtime manifest requires persistence lock scenarios to release their lock
     assertions:["console-log-contains:lock test"],
     cleanup:[]
   };
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:baseExecution,
     scenarios:[scenario],performance});
   assert.ok(result.some(error=>error.includes("matching persistence-unlock cleanup")));
 });
@@ -299,7 +300,7 @@ test("runtime manifest rejects SQLite fault paths with traversal segments",()=>{
     assertions:["scenario-precondition:console"],
     cleanup:["persistence-unlock:test-lock"]
   };
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:baseExecution,
     scenarios:[scenario],performance});
   assert.ok(result.some(error=>error.includes("existing database path inside plugins")));
 });
@@ -311,7 +312,7 @@ test("runtime manifest accepts bounded loopback protocol fuzz scenarios",()=>{
     steps:[{id:"malformed-handshake-corpus",actor:"console",action:"protocol-fuzz",maxCases:6,timeoutMs:1000,intervalMs:100}],
     assertions:["scenario-precondition:console"]
   };
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:baseExecution,
     scenarios:[scenario],performance});
   assert.deepEqual(result,[]);
 });
@@ -322,7 +323,13 @@ test("runtime manifest rejects protocol fuzzing from a player actor",()=>{
     steps:[{id:"malformed-handshake-corpus",actor:"actor1",action:"protocol-fuzz"}],
     assertions:["scenario-precondition:actor1"]
   };
-  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,
+  const result=validateRuntimeManifest({artifact,plugin:{name:"Test"},platforms,execution:baseExecution,
     scenarios:[scenario],performance});
   assert.ok(result.some(error=>error.includes("protocol-fuzz must use the console actor")));
+});
+
+
+test("runtime manifest rejects an unpinned plugin artifact",()=>{
+  const result=validateRuntimeManifest({artifact:{sha256:"bad"},plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,performance});
+  assert.ok(result.some(error=>error.includes("artifact.sha256")));
 });
