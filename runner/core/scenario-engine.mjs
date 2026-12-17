@@ -1,11 +1,19 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-function withTimeout(promise,seconds,label) {
-  const timeout=Math.max(1,Number(seconds||30));
+function withTimeout(promise,seconds,label,onTimeout) {
+  const requested=Number(seconds??30);
+  const timeout=Number.isFinite(requested)?Math.max(1,requested):30;
   const controller=new AbortController();
-  const timeoutPromise=delay(timeout*1000,undefined,{signal:controller.signal})
-    .then(()=>{throw new Error(label+" timed out after "+timeout+"s");});
-  return Promise.race([Promise.resolve(promise),timeoutPromise]).finally(()=>controller.abort());
+  let timer;
+  const timeoutPromise=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{
+      const error=new Error(label+" timed out after "+timeout+"s");
+      try { onTimeout?.(error); } catch {}
+      reject(error);
+    },timeout*1000);
+  });
+  return Promise.race([Promise.resolve(promise),timeoutPromise])
+    .finally(()=>{clearTimeout(timer);controller.abort();});
 }
 
 /**
@@ -25,7 +33,10 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
   const deadline=Date.now()+scenarioTimeout*1000;
   const scenarioController=new AbortController();
   const remaining=()=>Math.max(1,Math.ceil((deadline-Date.now())/1000));
-  const bounded=(promise,requested,label)=>withTimeout(promise,Math.min(Number(requested||policy.stepTimeoutSeconds||30),remaining()),label);
+  const bounded=(promise,requested,label)=>withTimeout(
+    promise,Math.min(Number(requested||policy.stepTimeoutSeconds||30),remaining()),label,
+    error=>scenarioController.abort(error)
+  );
 
   try {
     const scopedContext={...context,signal:scenarioController.signal,deadline};
@@ -72,13 +83,24 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
   } finally {
     scenarioController.abort();
     // Cleanup has its own budget and is always attempted even after scenario timeout.
+    const cleanupController=new AbortController();
+    const cleanupContext={...context,signal:cleanupController.signal,deadline:Date.now()+(Number(policy.cleanupTimeoutSeconds)||20)*1000};
     for(const action of scenario.cleanup||[]) {
       try {
-        await withTimeout(adapter.cleanup(action,scenario,context),policy.cleanupTimeoutSeconds||20,"cleanup "+scenario.id);
+        await withTimeout(
+          adapter.cleanup(action,scenario,cleanupContext),
+          policy.cleanupTimeoutSeconds||20,
+          "cleanup "+scenario.id,
+          error=>cleanupController.abort(error)
+        );
         result.cleanup.push({action,status:"passed"});
       } catch(error) {
+        cleanupController.abort(error);
         result.cleanup.push({action,status:"failed",error:String(error?.message||error)});
         fail(new Error("Cleanup failed for "+scenario.id+": "+(error?.message||error)));
+        // A timed-out or failed cleanup may still be running. Do not start
+        // another cleanup action concurrently against uncertain state.
+        break;
       }
     }
   }
