@@ -262,9 +262,13 @@ export function validateRuntimeManifest(manifest) {
   for(const profile of profiles) {
     if(!profile.id||actorIds.has(profile.id)) errors.push("Actor IDs must be present and unique: "+profile.id);
     actorIds.add(profile.id);
-    const username=idForActor(profile.id);
-    if(usernames.has(username)) errors.push("Synthetic player usernames collide after normalization: "+username);
-    usernames.add(username);
+    try {
+      const username=idForActor(profile.id);
+      if(usernames.has(username)) errors.push("Synthetic player usernames collide after normalization: "+profile.id);
+      usernames.add(username);
+    } catch(error) {
+      errors.push("Invalid synthetic actor ID "+profile.id+": "+String(error?.message||error));
+    }
   }
 
   const timeouts=manifest.execution?.timeouts;
