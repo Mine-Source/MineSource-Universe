@@ -4,6 +4,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import YAML from "yaml";
 
+export const MAX_PLUGIN_DESCRIPTOR_BYTES = 1024 * 1024;
+
 function asArray(value) {
   if(value==null) return [];
   return Array.isArray(value)?value:[value];
@@ -150,11 +152,20 @@ export function inspectPluginJar(jarPath,options={}) {
   const absolute=path.resolve(jarPath);
   if(!fs.existsSync(absolute)||!fs.statSync(absolute).isFile()) throw new Error("Plugin JAR does not exist: "+absolute);
   const jarCommand=options.jarCommand||"jar";
-  const listing=spawnSync(jarCommand,["tf",absolute],{encoding:"utf8",timeout:30000,maxBuffer:8*1024*1024});
+  const listing=spawnSync(jarCommand,["tvf",absolute],{encoding:"utf8",timeout:30000,maxBuffer:8*1024*1024});
   if(listing.error) throw new Error("Cannot inspect JAR; JDK jar command unavailable: "+listing.error.message);
   if(listing.status!==0) throw new Error("JAR listing failed: "+String(listing.stderr||listing.stdout));
-  const entries=new Set(String(listing.stdout||"").split(/\r?\n/).map(x=>x.trim()));
-  const descriptorNames=["paper-plugin.yml","plugin.yml"].filter(name=>entries.has(name));
+  const descriptorSizes=new Map();
+  for(const line of String(listing.stdout||"").split(/\r?\n/)) {
+    const match=line.match(/^\s*(\d+)\s+.*?\s+(paper-plugin\.yml|plugin\.yml)$/);
+    if(match) descriptorSizes.set(match[2],Number(match[1]));
+  }
+  const descriptorNames=["paper-plugin.yml","plugin.yml"].filter(name=>descriptorSizes.has(name));
+  for(const name of descriptorNames) {
+    const size=descriptorSizes.get(name);
+    if(!Number.isSafeInteger(size)||size<0||size>MAX_PLUGIN_DESCRIPTOR_BYTES)
+      throw new Error(name+" exceeds the "+MAX_PLUGIN_DESCRIPTOR_BYTES+" byte descriptor limit.");
+  }
   if(descriptorNames.length===0) throw new Error("JAR contains neither root plugin.yml nor root paper-plugin.yml.");
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),"minesource-descriptor-"));
   try {
@@ -164,6 +175,9 @@ export function inspectPluginJar(jarPath,options={}) {
       if(extract.error||extract.status!==0) throw new Error("Unable to extract "+name+": "+String(extract.stderr||extract.error?.message||"unknown error"));
       const file=path.join(temp,name);
       if(!fs.existsSync(file)) throw new Error("Descriptor extraction did not create "+name);
+      const stat=fs.statSync(file);
+      if(!stat.isFile()||stat.size>MAX_PLUGIN_DESCRIPTOR_BYTES)
+        throw new Error(name+" exceeds the "+MAX_PLUGIN_DESCRIPTOR_BYTES+" byte descriptor limit after extraction.");
       descriptors.push(parsePluginDescriptor(fs.readFileSync(file,"utf8"),name));
     }
     return {jarPath:absolute,descriptors,primary:descriptors[0]};
