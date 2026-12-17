@@ -152,7 +152,9 @@ export function run(command,args,{cwd,timeoutMs=30*60*1000,killGraceMs=5000}={})
       reject(new Error(command+" failed: "+error.message+"\\n"+output));
     });
     child.once("close",(code,signal)=>{
-      if(settled)return; settled=true; clearTimeout(timer); clearTimeout(escalation);
+      if(settled)return; settled=true; clearTimeout(timer);
+      // Keep escalation armed: descendants may outlive the direct child after SIGTERM.
+      if(!timedOut) clearTimeout(escalation);
       if(timedOut) reject(new Error(command+" timed out.\\n"+output.slice(-20000)));
       else if(code!==0) reject(new Error(command+" exited with code "+code+" ("+signal+").\\n"+output.slice(-20000)));
       else resolve(output);
