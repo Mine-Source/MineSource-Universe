@@ -35,7 +35,14 @@ export async function executeScenario(scenario,adapter,context={},policy={}) {
     for(const step of scenario.steps||[]) {
       try {
         const value=await bounded(adapter.execute(step,scopedContext),step.timeoutSeconds||policy.stepTimeoutSeconds||30,"step "+step.id);
-        result.steps.push({id:step.id,status:"passed",observation:value??null});
+        const stepPassed=value!==false&&value?.passed!==false;
+        result.steps.push({id:step.id,status:stepPassed?"passed":"failed",observation:value??null});
+        if(!stepPassed) {
+          const error=new Error("Step reported an explicit failure: "+step.id);
+          scenarioController.abort(error);
+          fail(error);
+          break;
+        }
       } catch(error) {
         result.steps.push({id:step.id,status:"failed",error:String(error?.message||error)});
         scenarioController.abort(error);
