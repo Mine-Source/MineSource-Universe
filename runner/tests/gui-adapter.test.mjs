@@ -31,7 +31,11 @@ test("GUI assertions detect empty and stale windows",async()=>{
   const scenario={id:"gui-closed"};
   await adapter.prepare(scenario,{});
   assert.equal(await adapter.assert("window-closed:admin",scenario),true);
-  assert.equal(await adapter.assert("window-slot-empty:admin:4",scenario),true);
+  assert.equal(await adapter.assert("window-slot-empty:admin:4",scenario),false);
+  const {adapter:openAdapter}=setup({title:"Empty fixture",slots:[]});
+  const openScenario={id:"gui-open-empty"};
+  await openAdapter.prepare(openScenario,{});
+  assert.equal(await openAdapter.assert("window-slot-empty:admin:4",openScenario),true);
 });
 test("GUI click scenarios preserve explicit click type and mode",async()=>{
   const {adapter}=setup({title:"Admin menu",slots:[]});
