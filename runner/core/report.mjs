@@ -95,7 +95,17 @@ export function toAssuranceReport(report,environment={}) {
   if(!/^[a-f0-9]{64}$/i.test(artifactSha256))
     throw new Error("A valid plugin artifact SHA-256 is required to publish an assurance report.");
 
-  const evidence=report.evidence.map(item=>({
+  // Invalid or duplicate evidence must block the run, but must never be
+  // copied into the published artifact (which itself must remain schema-valid).
+  const seenEvidenceIds=new Set();
+  const evidence=report.evidence.filter(item=>{
+    if(!item||typeof item.id!=="string"||!item.id.trim()||
+       typeof item.name!=="string"||!item.name.trim()||
+       !/^[a-f0-9]{64}$/i.test(String(item.sha256||""))||
+       seenEvidenceIds.has(item.id)) return false;
+    seenEvidenceIds.add(item.id);
+    return true;
+  }).map(item=>({
     id:item.id,
     type:mapEvidenceType(item.name),
     name:item.name,
