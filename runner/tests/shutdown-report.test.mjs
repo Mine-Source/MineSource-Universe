@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EphemeralMinecraftServer } from "../adapters/minecraft/server.mjs";
+import { EphemeralMinecraftServer, fileSha256 } from "../adapters/minecraft/server.mjs";
 import { writeJunit } from "../adapters/minecraft/runtime.mjs";
 
 function fakeProcess() {
