@@ -81,7 +81,7 @@ export function redactText(value,manifest) {
     const literal=String(policy.contentPattern||"");
     if(literal) {
       const escaped=escapeRegexLiteral(literal);
-      text=text.replace(new RegExp(escaped,"gi"),"[REDACTED:"+String(policy.id)+"]");
+      text=text.replace(new RegExp(escaped,"gi"),()=>"[REDACTED:"+String(policy.id)+"]");
     }
   }
   text=text.replace(/((?:password|token|secret|api[-_]?key|authorization)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,"$1[REDACTED]");
