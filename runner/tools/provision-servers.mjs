@@ -107,9 +107,10 @@ export async function provisionPaper({minecraftVersion,outputDir,userAgent}) {
   const endpoint="https://fill.papermc.io/v3/projects/paper/versions/"+encodeURIComponent(minecraftVersion)+"/builds";
   const builds=await requestJson(endpoint,headers);
   if(!Array.isArray(builds)) throw new Error("Paper downloads API returned an unexpected payload.");
-  const stable=builds.filter(b=>b?.channel==="STABLE"&&b?.downloads?.["server:default"]?.url&&
+  const stable=builds.filter(b=>b?.channel==="STABLE"&&Number.isSafeInteger(b.id)&&b.id>0&&
+    typeof b?.downloads?.["server:default"]?.url==="string"&&
     /^[a-f0-9]{64}$/i.test(String(b.downloads["server:default"].checksums?.sha256||"")))
-    .sort((a,b)=>Number(b.id)-Number(a.id))[0];
+    .sort((a,b)=>b.id-a.id)[0];
   if(!stable) throw new Error("No stable Paper build with SHA-256 metadata exists for Minecraft "+minecraftVersion+".");
   const download=stable.downloads["server:default"];
   const destination=path.resolve(outputDir,"paper-"+minecraftVersion+"-"+stable.id+".jar");
