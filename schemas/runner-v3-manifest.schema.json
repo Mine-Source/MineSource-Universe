@@ -86,6 +86,7 @@
       "required": [
         "path",
         "descriptor",
+        "sha256",
         "sameArtifactAcrossPlatforms"
       ],
       "properties": {
