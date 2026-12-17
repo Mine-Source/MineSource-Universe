@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import net from "node:net";
 import { SyntheticMinecraftClient } from "../adapters/minecraft/client.mjs";
 
 test("synthetic client event buffer stays bounded and records dropped evidence",()=>{
@@ -25,4 +26,17 @@ test("aborted player command stops before later commands can be sent",async()=>{
   await assert.rejects(pending,/scenario timeout|aborted/i);
   await assert.rejects(()=>client.command("/help",0,controller.signal),/scenario timeout|aborted/i);
   assert.equal(sends,1);
+});
+
+test("failed synthetic player startup releases the Mineflayer bot reference",async()=>{
+  const listener=net.createServer();
+  const port=await new Promise((resolve,reject)=>{
+    listener.once("error",reject);
+    listener.listen(0,"127.0.0.1",()=>resolve(listener.address().port));
+  });
+  await new Promise(resolve=>listener.close(resolve));
+  const client=new SyntheticMinecraftClient({host:"127.0.0.1",port,username:"MSQfail"});
+  await assert.rejects(()=>client.connect(5000),/ECONNREFUSED|connect/i);
+  assert.equal(client.connected,false);
+  assert.equal(client.bot,null);
 });
