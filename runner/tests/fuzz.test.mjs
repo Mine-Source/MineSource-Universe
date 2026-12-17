@@ -62,10 +62,12 @@ test("fuzz-command stops before sending more payloads when its scenario is abort
   const manifest={execution:{actors:[{id:"attacker",role:"admin",permissions:["*"]}]},messagePolicies:[]};
   const adapter=createMinecraftScenarioAdapter({server,actors:new Map([["attacker",client]]),manifest});
   await adapter.prepare({id:"fuzz-abort"},{});
-  await assert.rejects(()=>adapter.execute({
+  const result=await adapter.execute({
     actor:"attacker",action:"fuzz-command",template:"/warp {input}",
     iterations:5,seed:"abort-seed",maxPayloadLength:30,waitMs:0
-  },{signal:controller.signal}),/fuzz deadline/);
+  },{signal:controller.signal});
+  assert.equal(result.passed,false);
+  assert.equal(result.failed,1);
   assert.equal(sent,2);
 });
 
