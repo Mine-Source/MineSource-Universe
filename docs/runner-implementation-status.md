@@ -1,6 +1,6 @@
 # Estado de implementación del simulador universal
 
-Actualizado: 17-12-2026. Repositorio: MineSource-Universe. Rama de desarrollo: `feat/universal-production-assurance-runner-v1`.
+Actualizado: 17-12-2026, última validación CI SHA `6a31cbf3ac9bac5eab3e9121308c267867c0e0ac` (91/91 autopruebas). Repositorio: MineSource-Universe. Rama de desarrollo: `feat/universal-production-assurance-runner-v1`.
 
 ## Qué está implementado en Universe
 
@@ -20,7 +20,7 @@ Actualizado: 17-12-2026. Repositorio: MineSource-Universe. Rama de desarrollo: `
 | Reportes y procedencia | Implementado | JSON conforme al schema Universe, JUnit, logs/client events redactados, métricas, JFR disponible y SHA-256 |
 | Perfiles por dominio | Contrato implementado | Chat/economy/warp/games/cosmetics/admin/core/anticheat; los escenarios concretos del plugin deben proporcionarse y ejecutarse |
 | CI de Universe | Implementado | Schema AJV, catalog validation, build del puente, node self-tests y npm audit alto/crítico |
-| CodeQL | Workflow añadido | Analiza JavaScript y el puente Java del propio simulador; debe confirmarse su primer resultado |
+| CodeQL | Aprobado en el último SHA validado | JavaScript y puente Java completaron CodeQL sin errores de workflow; esto analiza Universe, no el código de todos los plugins |
 
 ## Qué no se debe dar por certificado todavía
 
