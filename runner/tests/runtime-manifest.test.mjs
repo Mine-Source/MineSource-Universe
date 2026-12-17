@@ -65,7 +65,13 @@ test("artifact redaction matches message selectors case-insensitively and escape
 });
 
 test("artifact redaction cannot reinsert matched secrets through replacement tokens in policy IDs",()=>{
-  const manifest={messagePolicies:[{id:"test("Bukkit bridge metrics parser reads typed resource counters",()=>{-import test from "node:test";
+  const manifest={messagePolicies:[{id:"$&",contentPattern:"super-secret-value"}]};
+  const output=redactText("super-secret-value",manifest);
+  assert.equal(output,"[REDACTED:$&]");
+  assert.doesNotMatch(output,/super-secret-value/);
+});
+
+test("Bukkit bridge metrics parser reads typed resource counters",()=>{-import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
