@@ -399,12 +399,23 @@ export function validateRuntimeManifest(manifest) {
     if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
       errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
-      if(!["console-command","player-command","player-chat","fuzz-command","gui-crawl","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
+      if(!["console-command","player-command","player-chat","fuzz-command","gui-crawl","persistence-lock","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
       if(step.actor!=="console"&&!actorIds.has(step.actor))
         errors.push(scenario.id+" references unknown actor "+step.actor);
       if(step.action==="console-command"&&step.actor!=="console")
         errors.push(scenario.id+" console-command must use the console actor.");
+      if(step.action==="persistence-lock") {
+        if(step.actor!=="console") errors.push(scenario.id+" persistence-lock must use the console actor.");
+        if(!/^[A-Za-z0-9_-]{1,48}$/.test(String(step.lockId||"")))
+          errors.push(scenario.id+" persistence-lock requires a safe lockId.");
+        const databasePath=String(step.databasePath||"");
+        if(!/^plugins\/[A-Za-z0-9_-]{1,48}\/[A-Za-z0-9_./-]{1,180}\.(?:db|sqlite|sqlite3)$/i.test(databasePath)||
+           databasePath.split("/").some(part=>part===".."||part==="."||part===""))
+          errors.push(scenario.id+" persistence-lock requires an existing database path inside plugins/<plugin>/.");
+        if(!Array.isArray(scenario.cleanup)||!scenario.cleanup.includes("persistence-unlock:"+String(step.lockId||"")))
+          errors.push(scenario.id+" persistence-lock must declare matching persistence-unlock cleanup.");
+      }
       if(step.action==="gui-crawl") {
         if(step.actor==="console") errors.push(scenario.id+" gui-crawl requires a player actor.");
         if(step.readOnlyNavigationOnly!==true) errors.push(scenario.id+" gui-crawl must explicitly acknowledge read-only navigation.");
