@@ -43,6 +43,12 @@ jobs:
         run: npm install --prefix runner --ignore-scripts --no-audit --no-fund
       - name: Compile the QA Bukkit bridge
         run: node runner/tools/build-permission-bridge.mjs 1.21.11-R0.1-SNAPSHOT
+      - name: Verify SQLite lock injection and recovery
+        run: |
+          test_dir="$(mktemp -d)"
+          bridge="runner/adapters/minecraft/permission-bridge/target/minesource-qa-bridge.jar"
+          javac -cp "$bridge" -d "$test_dir" runner/tools/SqliteLockSmokeTest.java
+          java -cp "$test_dir:$bridge" dev.minesource.qa.SqliteLockSmokeTest
       - name: Audit runner dependencies for high and critical vulnerabilities
         run: npm audit --prefix runner --audit-level=high
       - name: Run universal runner self-tests
