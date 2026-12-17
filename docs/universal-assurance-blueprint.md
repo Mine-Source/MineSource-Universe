@@ -6,13 +6,13 @@ MineSource Universe será el hogar permanente del simulador que prepara, somete 
 
 No es posible prometer ausencia matemática de defectos. Sí es posible reducir muchísimo el riesgo mediante cobertura trazable, pruebas de ataque reproducibles, compatibilidad real, perfiles de carga y evidencia vinculada al SHA exacto.
 
-## Arquitectura
+## Arquitectura\n\nEl repositorio mantiene el código fuente del kit; `scripts/export-assurance-kit.mjs` genera una copia autocontenida para instalar en cada plugin. La versión exportada se registra por commit y se actualiza de forma explícita.
 
 1. **Discovery e inventario:** extrae plugin.yml/paper-plugin.yml, comandos, aliases, permisos y children, dependencias, APIs, listeners cuando sean descubribles, configuraciones, módulos, GUIs y salidas. Contrasta descriptor, manifiesto, bytecode y runtime.
 2. **Compilador de contratos:** convierte manifiestos legacy v2 y normalizados v1 a un plan de ejecución v3. Adaptadores versionados y pruebas de equivalencia; no cambiar ocho plugins de golpe.
 3. **Static assurance:** compilación reproducible, warnings, YAML/JSON/XML, descriptor/JAR parity, API compatibility, dependency tree, SBOM, SAST, secret scanning y reglas propias de Minecraft.
 4. **Unit/contract/property tests:** lógica, límites, invariantes, serialización, permisos, transacciones, eventos y APIs. Fuzzing basado en propiedades y mutation testing en código crítico.
-5. **Runtime:** servidores efímeros reales Paper y Spigot, versiones/build/Java fijados. Enable, comandos, eventos, GUI, integraciones, disable y reinicio. Purpur es adicional; Velocity solo en el módulo proxy autorizado de Source-AnticheatVolt.
+5. **Runtime:** servidores Bukkit efímeros (Paper, Spigot y Purpur) seleccionados por la matriz declarada en cada plugin, con versión/build/Java fijados. Se ejecutan todos los targets requeridos y nunca se sustituye silenciosamente una plataforma. Velocity requiere un adaptador proxy separado para Source-AnticheatVolt.
 6. **Clientes sintéticos:** identidades separadas (console/admin/moderator/player/guest/target/bystander). Ejecutan comandos, chat, tab completion, inventarios, clicks, movimiento, cambio de mundo y desconexiones/reconexiones. RCON administra; no sustituye interacción de jugador.
 7. **Adaptadores de dominio:** economía/transacciones, teleport/world/claims, chat/moderación, arenas/recompensas, cosméticos/partículas, admin/providers y anticheat/packet replay.
 8. **Chaos y seguridad:** inputs adversarios, fuzz, carreras, replay, GUI stale state, persistencia interrumpida, reinicios, desconexiones, rate/packet floods con límites de tiempo/CPU/memoria. Solo sandbox local.
