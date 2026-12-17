@@ -63,11 +63,13 @@ public final class SqliteLockManager implements AutoCloseable {
             connection = DriverManager.getConnection("jdbc:sqlite:" + database);
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA busy_timeout=0");
+                // Acquire the write reservation before checking integrity to avoid a
+                // writer changing the database between quick_check and BEGIN IMMEDIATE.
+                statement.execute("BEGIN IMMEDIATE");
                 try (ResultSet check = statement.executeQuery("PRAGMA quick_check(1)")) {
                     if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
                         throw new IllegalStateException("SQLite QA target failed integrity quick_check.");
                 }
-                statement.execute("BEGIN IMMEDIATE");
             }
             activeLocks.put(lockId, connection);
             return database.toString();
