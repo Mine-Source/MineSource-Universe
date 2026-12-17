@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { provisionPaper, provisionSpigot, requestJson, writeServerLock } from "../tools/provision-servers.mjs";
+import { provisionPaper, provisionSpigot, requestJson, run, writeServerLock } from "../tools/provision-servers.mjs";
 
 test("Paper provisioning requires explicit version and identifying User-Agent",async()=>{
   await assert.rejects(()=>provisionPaper({minecraftVersion:"latest",outputDir:"/tmp/qa",userAgent:"curl"}),/explicit Minecraft version/);
@@ -150,4 +150,19 @@ test("server lock rejects artifacts outside its output directory and invalid has
     assert.throws(()=>writeServerLock(dir,{minecraftVersion:"1.21.11",paper}),/do not match the supplied integrity metadata/);
     assert.equal(fs.existsSync(path.join(dir,"servers.lock.json")),false);
   } finally { fs.rmSync(dir,{recursive:true,force:true}); fs.rmSync(outside,{recursive:true,force:true}); }
+});
+
+
+test("provisioning command timeout terminates the process group and reports timeout",async()=>{
+  await assert.rejects(
+    ()=>run(process.execPath,["-e","setInterval(()=>{},1000)"],{timeoutMs:100,killGraceMs:100}),
+    /timed out/
+  );
+});
+
+test("provisioning command preserves bounded output on nonzero exit",async()=>{
+  await assert.rejects(
+    ()=>run(process.execPath,["-e","console.log('diagnostic');process.exit(7)"],{timeoutMs:5000}),
+    error=>error.message.includes("exited with code 7")&&error.message.includes("diagnostic")
+  );
 });
