@@ -1059,6 +1059,41 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 220
+              },
+              "rootCommand": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 121,
+                "pattern": "^/[A-Za-z0-9_./ -]+$"
+              },
+              "readOnlyNavigationOnly": {
+                "const": true
+              },
+              "allowedItemNames": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_]+$",
+                  "maxLength": 64
+                }
+              },
+              "maxStates": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "maxDepth": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10
+              },
+              "maxClicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2000
               }
             }
           }
