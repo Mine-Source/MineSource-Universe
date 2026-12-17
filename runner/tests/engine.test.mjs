@@ -83,3 +83,21 @@ test("scenario timeout aborts pending actor work before cleanup",async()=>{
   assert.equal(result.status,"failed");
   assert.ok(result.errors.length>0);
 });
+
+test("explicit failed step observations block a scenario and still execute cleanup",async()=>{
+  let cleaned=false;
+  const result=await executeScenario({
+    id:"failed-observation",domain:"security",stateChanges:true,required:true,
+    steps:[{id:"fuzz",actor:"admin",action:"fuzz-command"}],
+    assertions:["server-healthy"],
+    cleanup:["restore"]
+  },{
+    execute:async()=>({passed:false,failures:[{error:"server error"}]}),
+    assert:async()=>true,
+    cleanup:async()=>{cleaned=true;}
+  },{}, {stepTimeoutSeconds:1,cleanupTimeoutSeconds:1});
+  assert.equal(result.status,"failed");
+  assert.equal(result.steps[0].status,"failed");
+  assert.equal(cleaned,true);
+  assert.ok(result.errors.some(error=>error.includes("explicit failure")));
+});
