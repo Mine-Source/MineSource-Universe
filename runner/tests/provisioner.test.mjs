@@ -79,3 +79,21 @@ test("Paper metadata API bounds response size and parses valid JSON",async()=>{
   const data=await requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response(JSON.stringify([{id:7,channel:"STABLE"}]),{status:200}));
   assert.deepEqual(data,[{id:7,channel:"STABLE"}]);
 });
+
+test("Paper metadata API rejects streamed bodies over its byte budget",async()=>{
+  const oversized=new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(3*1024*1024));
+      controller.enqueue(new Uint8Array(2*1024*1024));
+      controller.close();
+    }
+  });
+  await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response(oversized,{status:200})),/maximum permitted response size/);
+});
+test("Paper metadata API rejects excessive redirects, credential URLs and malformed JSON",async()=>{
+  let calls=0;
+  await assert.rejects(()=>requestJson("https://user:pass@fill.papermc.io/v3/test",{},async()=>{calls++;}),/official HTTPS API host/);
+  await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>{calls++;return new Response(null,{status:302,headers:{location:"/next"}})}),/redirect limit exceeded/);
+  await assert.rejects(()=>requestJson("https://fill.papermc.io/v3/test",{},async()=>new Response("{not-json",{status:200})),/invalid JSON/);
+  assert.equal(calls,3);
+});
