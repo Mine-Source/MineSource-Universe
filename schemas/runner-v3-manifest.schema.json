@@ -650,6 +650,12 @@
               "minimum": 0
             }
           }
+        },
+        "warmupSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 120,
+          "default": 10
         }
       }
     },
