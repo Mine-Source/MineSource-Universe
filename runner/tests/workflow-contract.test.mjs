@@ -34,6 +34,11 @@ test("reusable v3 workflow requires a manifest, plugin JAR and pinned BuildTools
   assert.match(provision.run,/BUILDTOOLS_SIZE > BUILDTOOLS_MAX_BYTES/);
   assert.match(provision.run,/sha256sum --check --status/);
   assert.match(provision.run,/mktemp/);
+  const manifestStep=workflow.jobs.assurance.steps.find(step=>String(step.name).includes("Prepare an ephemeral runtime manifest"));
+  assert.ok(manifestStep,"ephemeral manifest preparation step is required");
+  assert.match(manifestStep.env.PLUGIN_JAR,/steps\.plugin\.outputs\.path/);
+  assert.match(manifestStep.run,/sha256sum "\$PLUGIN_JAR"/);
+  assert.match(manifestStep.run,/\.artifact\.sha256=\$pluginSha/);
   assert.ok(workflow.jobs.assurance.steps.some(step=>String(step.name).includes("Run universal runtime assurance")));
   assert.ok(workflow.jobs.assurance.steps.some(step=>step.uses==="actions/upload-artifact@v7"));
 });
