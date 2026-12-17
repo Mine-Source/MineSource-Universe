@@ -11,16 +11,58 @@ async function requestJson(url,headers) {
   if(!response.ok) throw new Error("HTTP "+response.status+" for "+url);
   return await response.json();
 }
-async function downloadVerified(url,destination,expectedSha256,headers={}) {
-  const response=await fetch(url,{headers,redirect:"follow",signal:AbortSignal.timeout(180000)});
-  if(!response.ok) throw new Error("Download failed ("+response.status+"): "+url);
-  const buffer=Buffer.from(await response.arrayBuffer());
+const MAX_SERVER_ARTIFACT_BYTES=512*1024*1024;
+const PAPER_DOWNLOAD_HOST="fill-data.papermc.io";
+function assertPaperDownloadUrl(value) {
+  let parsed;
+  try { parsed=new URL(value); } catch { throw new Error("Paper download URL is invalid."); }
+  if(parsed.protocol!=="https:"||parsed.hostname!==PAPER_DOWNLOAD_HOST||parsed.username||parsed.password||parsed.port)
+    throw new Error("Paper download URL must use the official HTTPS artifact host.");
+  return parsed;
+}
+export async function downloadVerified(url,destination,expectedSha256,headers={},fetchImpl=fetch) {
+  if(!/^[a-f0-9]{64}$/i.test(String(expectedSha256||"")))
+    throw new Error("A valid SHA-256 checksum is required before downloading an artifact.");
+  let current=assertPaperDownloadUrl(url);
+  let response;
+  for(let redirects=0;redirects<=3;redirects++) {
+    response=await fetchImpl(current,{headers,redirect:"manual",signal:AbortSignal.timeout(180000)});
+    if(![301,302,303,307,308].includes(response.status)) break;
+    const location=response.headers.get("location");
+    if(!location||redirects===3) throw new Error("Paper artifact redirect limit exceeded or location missing.");
+    current=assertPaperDownloadUrl(new URL(location,current).toString());
+  }
+  if(!response?.ok) throw new Error("Download failed ("+(response?.status??"unknown")+"): "+current);
+  const declared=Number(response.headers.get("content-length")||0);
+  if(declared>MAX_SERVER_ARTIFACT_BYTES) throw new Error("Paper artifact exceeds the maximum permitted download size.");
+  if(!response.body) throw new Error("Paper artifact response has no readable body.");
+  const reader=response.body.getReader();
+  const chunks=[]; let bytes=0;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      bytes+=value.byteLength;
+      if(bytes>MAX_SERVER_ARTIFACT_BYTES) {
+        await reader.cancel();
+        throw new Error("Paper artifact exceeds the maximum permitted download size.");
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally { reader.releaseLock(); }
+  const buffer=Buffer.concat(chunks,bytes);
   const actual=crypto.createHash("sha256").update(buffer).digest("hex");
   if(actual.toLowerCase()!==String(expectedSha256).toLowerCase())
     throw new Error("SHA-256 mismatch for "+destination+": expected "+expectedSha256+", got "+actual);
-  fs.mkdirSync(path.dirname(destination),{recursive:true});
-  fs.writeFileSync(destination,buffer,{flag:"wx"});
-  return {path:destination,sha256:actual,bytes:buffer.length};
+  const requested=path.resolve(destination);
+  fs.mkdirSync(path.dirname(requested),{recursive:true});
+  const parent=fs.realpathSync(path.dirname(requested));
+  const safeDestination=path.join(parent,path.basename(requested));
+  const fd=fs.openSync(safeDestination,"wx",0o600);
+  try { fs.writeFileSync(fd,buffer); fs.fsyncSync(fd); }
+  catch(error) { try { fs.unlinkSync(safeDestination); } catch {} throw error; }
+  finally { fs.closeSync(fd); }
+  return {path:safeDestination,sha256:actual,bytes:buffer.length};
 }
 
 export async function provisionPaper({minecraftVersion,outputDir,userAgent}) {
