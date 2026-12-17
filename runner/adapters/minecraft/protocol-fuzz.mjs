@@ -60,8 +60,8 @@ export async function runLocalProtocolFuzz(server, options = {}, context = {}) {
   const maxCases = Number(options.maxCases ?? CORPUS.length);
   const timeoutMs = Number(options.timeoutMs ?? 1500);
   const intervalMs = Number(options.intervalMs ?? 100);
-  if (!Number.isInteger(maxCases) || maxCases < 1 || maxCases > 64)
-    throw new Error("Protocol fuzz maxCases must be between 1 and 64.");
+  if (!Number.isInteger(maxCases) || maxCases < 1 || maxCases > CORPUS.length)
+    throw new Error("Protocol fuzz maxCases must be between 1 and " + CORPUS.length + " unique corpus cases.");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 5000)
     throw new Error("Protocol fuzz timeoutMs must be between 100 and 5000.");
   if (!Number.isInteger(intervalMs) || intervalMs < 50 || intervalMs > 1000)
