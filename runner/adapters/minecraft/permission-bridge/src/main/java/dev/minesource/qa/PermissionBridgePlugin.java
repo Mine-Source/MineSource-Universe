@@ -34,13 +34,16 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
     private final Map<UUID, PermissionAttachment> attachments = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Boolean>> permissionProfiles = new ConcurrentHashMap<>();
     private final Deque<Long> tickIntervalsNanos = new ArrayDeque<>();
+    private final Deque<Double> processCpuLoadSamples = new ArrayDeque<>();
     private volatile long lastTickNanos;
     private BukkitTask tickMonitor;
+    private BukkitTask cpuMonitor;
 
     @Override
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this);
         tickMonitor = Bukkit.getScheduler().runTaskTimer(this, this::recordTickInterval, 1L, 1L);
+        cpuMonitor = Bukkit.getScheduler().runTaskTimer(this, this::recordProcessCpuLoad, 20L, 20L);
     }
 
     @EventHandler
@@ -113,11 +116,33 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
         return percentileMillis(samples, 0.95);
     }
 
+    private synchronized void recordProcessCpuLoad() {
+        var bean = ManagementFactory.getOperatingSystemMXBean();
+        if (!(bean instanceof com.sun.management.OperatingSystemMXBean processBean)) return;
+        double value = processBean.getProcessCpuLoad();
+        if (!Double.isFinite(value) || value < 0.0) return;
+        processCpuLoadSamples.addLast(value);
+        while (processCpuLoadSamples.size() > 120) processCpuLoadSamples.removeFirst();
+    }
+
+    private synchronized double processCpuLoadP95() {
+        double[] samples = processCpuLoadSamples.stream().mapToDouble(Double::doubleValue).toArray();
+        if (samples.length == 0) return Double.NaN;
+        Arrays.sort(samples);
+        int index = Math.min(samples.length - 1,
+            Math.max(0, (int) Math.ceil(0.95 * samples.length) - 1));
+        return samples[index];
+    }
+
     @Override
     public void onDisable() {
         if (tickMonitor != null) {
             tickMonitor.cancel();
             tickMonitor = null;
+        }
+        if (cpuMonitor != null) {
+            cpuMonitor.cancel();
+            cpuMonitor = null;
         }
         for (Map.Entry<UUID, PermissionAttachment> entry : attachments.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
@@ -184,6 +209,11 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
                     return true;
                 }
                 MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+                MemoryUsage nonHeap = ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage();
+                long gcCount = ManagementFactory.getGarbageCollectorMXBeans().stream()
+                    .mapToLong(bean -> Math.max(0L, bean.getCollectionCount())).sum();
+                long gcTime = ManagementFactory.getGarbageCollectorMXBeans().stream()
+                    .mapToLong(bean -> Math.max(0L, bean.getCollectionTime())).sum();
                 int pluginTasks = (int) Bukkit.getScheduler().getPendingTasks().stream()
                     .filter(task -> task.getOwner().equals(target)).count();
                 int entityCount = Bukkit.getWorlds().stream()
@@ -198,6 +228,9 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
                     .append("|heapUsedBytes|").append(Math.max(0, heap.getUsed()))
                     .append("|heapCommittedBytes|").append(Math.max(0, heap.getCommitted()))
                     .append("|heapMaxBytes|").append(Math.max(0, heap.getMax()))
+                    .append("|nonHeapUsedBytes|").append(Math.max(0, nonHeap.getUsed()))
+                    .append("|gcCollectionCount|").append(gcCount)
+                    .append("|gcCollectionTimeMs|").append(gcTime)
                     .append("|threadCount|").append(threads)
                     .append("|pluginPendingTasks|").append(pluginTasks)
                     .append("|totalPendingTasks|").append(Bukkit.getScheduler().getPendingTasks().size())
@@ -208,6 +241,9 @@ public final class PermissionBridgePlugin extends JavaPlugin implements Listener
                     metrics.append("|msptP95|").append(String.format(Locale.ROOT, "%.3f", paperMspt));
                 if (Double.isFinite(tickInterval))
                     metrics.append("|tickIntervalP95Ms|").append(String.format(Locale.ROOT, "%.3f", tickInterval));
+                double processCpuP95 = processCpuLoadP95();
+                if (Double.isFinite(processCpuP95))
+                    metrics.append("|processCpuLoadP95|").append(String.format(Locale.ROOT, "%.5f", processCpuP95));
                 sender.sendMessage(metrics.toString());
                 return true;
             }
