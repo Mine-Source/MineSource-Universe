@@ -619,6 +619,12 @@
                   "type": "string",
                   "minLength": 1
                 }
+              },
+              "minimumRateRatio": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 1,
+                "default": 0.9
               }
             }
           }
