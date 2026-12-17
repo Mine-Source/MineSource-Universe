@@ -44,11 +44,12 @@ export function scaffoldManifest({template,descriptor,pluginId,repository,domain
     const scenario=ids[0];
     if(scenario&&scenarios.has(scenario)) scenarios.get(scenario).covers=unique([...scenarios.get(scenario).covers,...dimensions]);
   }
-  const requiredPlatformNames=selectedPlatforms.filter(name=>name!=="Velocity");
+  const requiredPlatformNames=selectedPlatforms.filter(name=>name==="Paper"||name==="Spigot");
   const platformEntries=selectedPlatforms.map(name=>({
     name,minecraftVersion,serverVersion:"REPLACE_WITH_PINNED_BUILD",javaVersion:21,
-    required:name!=="Velocity",
-    ...(name==="Velocity"?{proxyModule:true,notes:"Proxy runtime adapter is not yet available; do not use as a required Bukkit target."}:{
+    required:name==="Paper"||name==="Spigot",
+    ...(name==="Velocity"?{proxyModule:true,notes:"Proxy runtime adapter is not yet available; do not use as a required Bukkit target."}:
+      name==="Purpur"?{notes:"Optional until the workflow can provision a pinned Purpur build automatically; require only with a pre-provisioned JAR."}:{
       serverJarPath:"artifacts/"+name.toLowerCase()+".jar",
       serverJarSha256:"0".repeat(64),javaExecutable:"java"
     })
