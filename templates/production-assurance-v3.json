@@ -14,6 +14,7 @@
   "artifact": {
     "path": "target/replace-me.jar",
     "descriptor": "src/main/resources/plugin.yml",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "sameArtifactAcrossPlatforms": true
   },
   "platforms": [
