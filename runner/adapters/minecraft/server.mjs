@@ -7,16 +7,29 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 function sha256(file) { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); }
-async function freePort() {
-  return await new Promise((resolve,reject)=>{
-    const server=net.createServer();
-    server.once("error",reject);
-    server.listen(0,"127.0.0.1",()=>{
-      const port=server.address().port;
-      server.close(error=>error?reject(error):resolve(port));
-    });
-  });
+export async function reserveLocalPorts(count=2) {
+  if(!Number.isInteger(count)||count<1||count>16) throw new Error("Port reservation count must be between 1 and 16.");
+  const servers=[];
+  try {
+    for(let index=0;index<count;index++) {
+      const server=net.createServer();
+      await new Promise((resolve,reject)=>{
+        server.once("error",reject);
+        server.listen(0,"127.0.0.1",resolve);
+      });
+      servers.push(server);
+    }
+    const ports=servers.map(server=>server.address().port);
+    if(new Set(ports).size!==ports.length) throw new Error("OS returned a duplicate ephemeral port.");
+    return ports;
+  } finally {
+    await Promise.all(servers.map(server=>new Promise(resolve=>{
+      if(!server.listening) return resolve();
+      server.close(()=>resolve());
+    })));
+  }
 }
+
 function waitFor(predicate,timeoutMs,description,pollMs=250) {
   return (async()=>{
     const end=Date.now()+timeoutMs;
@@ -59,7 +72,7 @@ export class EphemeralMinecraftServer {
       seenNames.add(name.toLowerCase());
       fs.copyFileSync(supportJar,path.join(pluginsDir,name));
     }
-    const port=await freePort(),rconPort=await freePort();
+    const [port,rconPort]=await reserveLocalPorts(2);
     this.options.port=port; this.options.rconPort=rconPort;
     this.options.rconPassword=crypto.randomBytes(24).toString("hex");
     fs.writeFileSync(path.join(this.directory,"eula.txt"),"eula=true\n");
