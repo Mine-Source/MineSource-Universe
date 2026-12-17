@@ -46,6 +46,7 @@ export class EphemeralMinecraftServer {
   constructor(options) {
     this.options=options; this.process=null; this.rcon=null; this.logFile=null;
     this.logStream=null; this.logText=""; this.directory=null; this.stopping=false; this.processError=null;
+    this.processSpawned=false; this.processClosed=false;
   }
 
   async start() {
@@ -154,13 +155,17 @@ export class EphemeralMinecraftServer {
       shutdownError=String(error?.message||error);
     }
 
-    const alive=()=>Boolean(proc && proc.exitCode===null && proc.signalCode===null);
+    const alive=()=>Boolean(proc && this.processSpawned && !this.processClosed && proc.exitCode===null && proc.signalCode===null);
     const waitExit=async ms=>{
       if(!alive()) return;
       const controller=new AbortController();
       try {
         await Promise.race([
-          new Promise(resolve=>proc.once("exit",resolve)),
+          new Promise(resolve=>{
+            if(this.processClosed||proc.exitCode!==null||proc.signalCode!==null) return resolve();
+            proc.once("exit",resolve);
+            proc.once("close",resolve);
+          }),
           delay(ms,undefined,{signal:controller.signal})
         ]);
       } catch {} finally { controller.abort(); }
