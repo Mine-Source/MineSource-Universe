@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { runLocalProtocolFuzz } from "../adapters/minecraft/protocol-fuzz.mjs";
 
-async function fixture() {
+async function fixture({ onData, keepOpen = false } = {}) {
   const server = net.createServer(socket => {
-    socket.on("data", () => socket.end());
+    socket.on("data", data => {
+      onData?.(data);
+      if (!keepOpen) socket.end();
+    });
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -22,20 +25,32 @@ async function fixture() {
   };
 }
 
-test("protocol fuzzer sends only bounded malformed frames to loopback", async () => {
-  const { listener, runtime } = await fixture();
+async function close(listener) {
+  await new Promise(resolve => listener.close(resolve));
+}
+
+test("protocol fuzzer exercises expanded malformed handshake corpus on loopback", async () => {
+  let received = 0;
+  const { listener, runtime } = await fixture({ onData: () => received++ });
   try {
-    const result = await runLocalProtocolFuzz(runtime, { maxCases: 6, timeoutMs: 500, intervalMs: 50 });
+    const result = await runLocalProtocolFuzz(runtime, {
+      maxCases: 18, timeoutMs: 500, intervalMs: 50, maxPayloadBytes: 4096
+    });
     assert.equal(result.passed, true);
-    assert.equal(result.cases, 6);
+    assert.equal(result.cases, 18);
+    assert.equal(result.attempted, 18);
+    assert.equal(received, 18);
+    assert.ok(result.bytesSent > 18);
     assert.equal(result.loopbackOnly, true);
+    assert.equal(result.bounded, true);
+    assert.ok(result.elapsedMs < 30000);
     assert.match(result.corpusSha256, /^[a-f0-9]{64}$/);
   } finally {
-    await new Promise(resolve => listener.close(resolve));
+    await close(listener);
   }
 });
 
-test("protocol fuzzer refuses non-loopback targets and unbounded limits", async () => {
+test("protocol fuzzer refuses remote, unspecified and non-loopback targets", async () => {
   const { listener, runtime } = await fixture();
   try {
     await assert.rejects(
@@ -43,11 +58,35 @@ test("protocol fuzzer refuses non-loopback targets and unbounded limits", async 
       /loopback/
     );
     await assert.rejects(
+      () => runLocalProtocolFuzz({ ...runtime, options: { port: runtime.options.port } }),
+      /loopback/
+    );
+    await assert.rejects(
       () => runLocalProtocolFuzz(runtime, { maxCases: 10000 }),
       /unique corpus cases/
     );
   } finally {
-    await new Promise(resolve => listener.close(resolve));
+    await close(listener);
+  }
+});
+
+test("protocol fuzzer validates byte and total duration budgets", async () => {
+  const { listener, runtime } = await fixture();
+  try {
+    await assert.rejects(
+      () => runLocalProtocolFuzz(runtime, { maxPayloadBytes: 8 }),
+      /larger than maxPayloadBytes/
+    );
+    await assert.rejects(
+      () => runLocalProtocolFuzz(runtime, { maxPayloadBytes: 16385 }),
+      /between 1 and 16384/
+    );
+    await assert.rejects(
+      () => runLocalProtocolFuzz(runtime, { maxDurationMs: 999 }),
+      /between 1000 and 60000/
+    );
+  } finally {
+    await close(listener);
   }
 });
 
@@ -57,15 +96,49 @@ test("protocol fuzzer stops when the sandbox process has exited", async () => {
     runtime.process.exitCode = 1;
     await assert.rejects(() => runLocalProtocolFuzz(runtime), /running ephemeral Minecraft process/);
   } finally {
-    await new Promise(resolve => listener.close(resolve));
+    await close(listener);
   }
 });
 
-test("protocol fuzzer rejects requests larger than the unique corpus", async () => {
+test("protocol fuzzer refuses case counts beyond its unique corpus", async () => {
   const { listener, runtime } = await fixture();
   try {
-    await assert.rejects(() => runLocalProtocolFuzz(runtime, { maxCases: 7 }), /unique corpus cases/);
+    await assert.rejects(() => runLocalProtocolFuzz(runtime, { maxCases: 19 }), /unique corpus cases/);
   } finally {
-    await new Promise(resolve => listener.close(resolve));
+    await close(listener);
+  }
+});
+
+test("protocol fuzzer detects fatal server log entries after malformed input", async () => {
+  const { listener, runtime } = await fixture({
+    onData: () => { runtime.logText += "\nException in server tick loop: fixture failure"; }
+  });
+  try {
+    const result = await runLocalProtocolFuzz(runtime, { maxCases: 1, intervalMs: 50 });
+    assert.equal(result.passed, false);
+    assert.equal(result.errors[0].id, "server-health");
+    assert.match(result.errors[0].errorSha256, /^[a-f0-9]{64}$/);
+  } finally {
+    await close(listener);
+  }
+});
+
+test("protocol fuzzer observes cancellation before starting the next case", async () => {
+  const controller = new AbortController();
+  let received = 0;
+  const { listener, runtime } = await fixture({
+    onData: () => {
+      received++;
+      if (received === 1) controller.abort(new Error("test cancellation"));
+    }
+  });
+  try {
+    await assert.rejects(
+      () => runLocalProtocolFuzz(runtime, { maxCases: 3, intervalMs: 50 }, { signal: controller.signal }),
+      /test cancellation/
+    );
+    assert.equal(received, 1);
+  } finally {
+    await close(listener);
   }
 });
