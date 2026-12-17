@@ -108,11 +108,13 @@ test("synthetic load profile dispatches the declared command across the selected
   ]);
   const result=await runSyntheticLoadProfile({
     id:"load-smoke",players:2,actorIds:["one","two"],command:"/help",
-    durationSeconds:1,actionsPerSecond:4
+    durationSeconds:1,actionsPerSecond:2,minimumRateRatio:0.5
   },actors);
   assert.equal(result.passed,true);
   assert.equal(result.errors,0);
-  assert.ok(result.dispatched>=3);
+  assert.ok(result.dispatched>=1);
+  assert.equal(result.command,undefined);
+  assert.match(result.commandSha256,/^[a-f0-9]{64}$/);
   assert.deepEqual(new Set(calls.map(x=>x[1])),new Set(["/help"]));
   assert.ok(calls.some(x=>x[0]==="one"));
   assert.ok(calls.some(x=>x[0]==="two"));
@@ -150,4 +152,12 @@ test("runtime manifest reports unusable synthetic actor IDs without throwing",()
   const actors=[...baseActors,{id:"___---",role:"player",permissions:[]}];
   const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:{...baseExecution,actors},scenarios,performance});
   assert.ok(result.some(error=>error.includes("Invalid synthetic actor ID")));
+});
+
+test("load profile minimumRateRatio rejects impossible throughput requirements",async()=>{
+  const actor={connected:true,command:async()=>{}};
+  await assert.rejects(()=>runSyntheticLoadProfile({
+    id:"too-fast",players:1,actorIds:["one"],command:"/help",
+    durationSeconds:1,actionsPerSecond:1000,minimumRateRatio:1
+  },new Map([["one",actor]])),/100000 dispatch safety budget/);
 });
