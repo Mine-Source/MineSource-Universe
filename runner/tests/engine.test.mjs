@@ -58,3 +58,28 @@ test("synthetic Minecraft usernames are valid, deterministic and bounded",()=>{
 test("synthetic actor IDs that normalize to nothing are rejected",()=>{
   assert.throws(()=>syntheticUsername("___---"),/at least one ASCII letter or digit/);
 });
+
+test("scenario timeout aborts pending actor work before cleanup",async()=>{
+  let cleanupCalled=false;
+  let signalObserved=false;
+  const result=await executeScenario({
+    id:"timeout-abort",domain:"functional",stateChanges:true,required:true,
+    steps:[{id:"long-action",actor:"player",action:"wait"}],
+    assertions:["actor-connected:player"],
+    cleanup:["restore"]
+  },{
+    prepare:async()=>{},
+    execute:async(_step,context)=>new Promise((resolve,reject)=>{
+      context.signal.addEventListener("abort",()=>{
+        signalObserved=true;
+        reject(context.signal.reason||new Error("aborted"));
+      },{once:true});
+    }),
+    assert:async()=>true,
+    cleanup:async()=>{cleanupCalled=true;}
+  },{}, {stepTimeoutSeconds:1,scenarioTimeoutSeconds:2,cleanupTimeoutSeconds:1});
+  assert.equal(signalObserved,true);
+  assert.equal(cleanupCalled,true);
+  assert.equal(result.status,"failed");
+  assert.ok(result.errors.length>0);
+});
