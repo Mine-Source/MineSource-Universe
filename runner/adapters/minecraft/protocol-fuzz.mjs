@@ -149,6 +149,7 @@ export async function runLocalProtocolFuzz(server, options = {}, context = {}) {
       break;
     }
     if (cases.length < selected.length) {
+      abortIfNeeded(signal);
       const waitMs = Math.min(intervalMs, Math.max(0, deadline - Date.now()));
       if (waitMs > 0) await delay(waitMs, undefined, signal ? { signal } : undefined);
     }
