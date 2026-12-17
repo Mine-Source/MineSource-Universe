@@ -30,6 +30,8 @@ public final class SqliteLockManager implements AutoCloseable {
             throw new IllegalStateException("SQLite lock ID is already active.");
         if (activeLocks.size() >= MAX_LOCKS)
             throw new IllegalStateException("SQLite QA lock limit reached.");
+        if (relativePath == null || relativePath.isBlank())
+            throw new IllegalArgumentException("SQLite database path is required.");
         Path relative;
         try {
             relative = Path.of(relativePath);
