@@ -17,10 +17,14 @@ for (const plugin of catalog.plugins || []) {
   if (!plugin.repository || repos.has(plugin.repository)) errors.push(`Missing or duplicate repository: ${plugin.repository}`);
   if (plugin.repository) repos.add(plugin.repository);
   if (!plugin.assuranceManifest) errors.push(`${plugin.id}: assuranceManifest is required`);
-  if (!Array.isArray(plugin.platforms) || plugin.platforms.length === 0) errors.push(`${plugin.id}: platforms must be declared`);
+  if (!Array.isArray(plugin.platforms) || plugin.platforms.length === 0) errors.push(`${plugin.id}: at least one platform must be declared`);
   if (Array.isArray(plugin.platforms)) {
-    for (const required of ["Paper", "Spigot"]) {
-      if (!plugin.platforms.includes(required)) errors.push(`${plugin.id}: required platform ${required} is missing`);
+    const supported = new Set(["Paper", "Spigot", "Purpur", "Velocity"]);
+    for (const platform of plugin.platforms) {
+      if (!supported.has(platform)) errors.push(`${plugin.id}: unsupported catalog platform ${platform}`);
+    }
+    if (!plugin.platforms.some(platform => ["Paper", "Spigot", "Purpur"].includes(platform))) {
+      errors.push(`${plugin.id}: at least one Bukkit runtime platform is required`);
     }
     if (plugin.platforms.includes("Velocity") && plugin.id !== "source-anticheatvolt") {
       errors.push(`${plugin.id}: Velocity is reserved exclusively for the Source-AnticheatVolt proxy module`);
