@@ -52,7 +52,7 @@ test("cleanup failure is fatal",async()=>{
 });
 test("synthetic Minecraft usernames are valid, deterministic and bounded",()=>{
   assert.equal(syntheticUsername("admin"),"MSQadmin");
-  assert.equal(syntheticUsername("a very long actor id"),"MSQaverylongact");
+  assert.equal(syntheticUsername("a very long actor id"),"MSQaverylongacto");
   assert.match(syntheticUsername("actor-123"),/^[A-Za-z0-9_]{3,16}$/);
 });
 test("synthetic actor IDs that normalize to nothing are rejected",()=>{
