@@ -11,7 +11,10 @@ function boundedStableValue(value, depth = 0) {
   if (Buffer.isBuffer(value) || ArrayBuffer.isView(value)) return Array.from(value).slice(0, 256);
   if (Array.isArray(value)) return value.slice(0, 128).map(entry => boundedStableValue(entry, depth + 1));
   if (typeof value === "object") {
-    const result = {};
+    // A null-prototype map preserves hostile keys such as __proto__ as data.
+    // Plain-object assignment would mutate the prototype and omit that key from JSON,
+    // allowing distinct NBT payloads to collapse to the same GUI identity fingerprint.
+    const result = Object.create(null);
     for (const key of Object.keys(value).sort().slice(0, 128)) result[key] = boundedStableValue(value[key], depth + 1);
     return result;
   }
