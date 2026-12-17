@@ -68,6 +68,18 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
               failures.push({index,error:"Synthetic player disconnected during fuzz execution."});
               break;
             }
+            const baseline=observations.get(activeScenarioId);
+            let newLog="";
+            if(server.logFile&&fs.existsSync(server.logFile)) {
+              const bytes=fs.readFileSync(server.logFile);
+              newLog=bytes.subarray(baseline?.consoleOffset??bytes.length).toString("utf8");
+            } else newLog=String(server.logText||"").slice((baseline?.consoleStart||"").length);
+            const errorLine=newLog.split(/\r?\n/).find(line=>/\bERROR\b|Exception in server tick loop|NoClassDefFoundError|OutOfMemoryError|StackOverflowError|Unhandled exception/i.test(line));
+            if(errorLine) {
+              failures.push({index,error:"Server emitted an error/exception during fuzz execution.",
+                errorLineSha256:crypto.createHash("sha256").update(errorLine).digest("hex")});
+              break;
+            }
             if(server.process&&(server.process.exitCode!==null||server.process.signalCode!==null)) {
               failures.push({index,error:"Ephemeral Minecraft server exited during fuzz execution."});
               break;
