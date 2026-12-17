@@ -2,6 +2,30 @@ import { inspectDomainCoverage } from "./domain-profiles.mjs";
 import { syntheticUsername } from "./actors.mjs";
 export function inspectManifest(manifest) {
   const errors=[];
+  // Bound every attacker-controlled collection before deeper validation loops.
+  const arrayCaps=[
+    [/^execution\\.actors$/,65],
+    [/^execution\\.supportPlugins$/,64],
+    [/^execution\\.actors\\.\\d+\\.(permissions|deniedPermissions)$/,256],
+    [/^performance\\.loadProfiles$/,64],
+    [/^performance\\.loadProfiles\\.\\d+\\.actorIds$/,64],
+    [/^scenarios$/,500],
+    [/^scenarios\\.\\d+\\.(steps|assertions|cleanup|preconditions)$/,200],
+    [/^messagePolicies$/,500],
+    [/^messagePolicies\\.\\d+\\.(tests|allowedRecipients|requiredRecipients|forbiddenRecipients|channels)$/,200],
+    [/^inventory\\.[A-Za-z]+$/,500]
+  ];
+  const inspectArrays=(value,path="")=>{
+    if(!value||typeof value!=="object") return;
+    if(Array.isArray(value)) {
+      const cap=arrayCaps.find(([pattern])=>pattern.test(path))?.[1]??500;
+      need(value.length<=cap,"Resource limit exceeded: "+path+" has "+value.length+" entries; maximum is "+cap);
+      for(let i=0;i<value.length;i++) inspectArrays(value[i],path+"."+i);
+      return;
+    }
+    for(const [key,child] of Object.entries(value)) inspectArrays(child,path?path+"."+key:key);
+  };
+  inspectArrays(manifest);
   const need=(condition,message)=>{if(!condition) errors.push(message);};
   need(manifest.runnerContract===3,"runnerContract must be 3");
   need(manifest.schemaVersion===1,"schemaVersion must be 1");
