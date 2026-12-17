@@ -185,6 +185,11 @@ export function writeServerLock(outputDir,{minecraftVersion,paper,spigot}={}) {
     const relative=path.relative(realRoot,artifactPath);
     if(!relative||relative.startsWith(".."+path.sep)||relative===".."||path.isAbsolute(relative))
       throw new Error("Server artifact must be located inside the lock output directory.");
+    const stat=fs.statSync(artifactPath);
+    const actualHash=sha256(artifactPath);
+    if(!stat.isFile()||stat.size<=0||stat.size>MAX_SERVER_ARTIFACT_BYTES||
+      stat.size!==artifact.bytes||actualHash.toLowerCase()!==String(artifact.sha256).toLowerCase())
+      throw new Error("Server artifact bytes do not match the supplied integrity metadata.");
     return {
       platform,
       minecraftVersion,
