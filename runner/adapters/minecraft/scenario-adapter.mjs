@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { evaluateMessageDelivery } from "../../core/message-policy.mjs";
 import { syntheticUsername } from "../../core/actors.mjs";
 import { generateFuzzInputs } from "./fuzz.mjs";
+import { crawlMinecraftGui } from "./gui-crawler.mjs";
 
 function escapeLiteral(value) { return String(value??"").toLocaleLowerCase(); }
 const actorUsername = syntheticUsername;
@@ -102,6 +103,7 @@ export function createMinecraftScenarioAdapter({server,actors,manifest}) {
             failures
           };
         }
+        case "gui-crawl": return await crawlMinecraftGui(target,step,{signal});
         case "click-slot": return await target.clickSlot(step.slot,step.button??0,step.mode??0,signal);
         case "close-window": return {closed:await target.closeWindow(signal)};
         case "wait":
