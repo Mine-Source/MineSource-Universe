@@ -158,6 +158,6 @@ test("load profile minimumRateRatio rejects impossible throughput requirements",
   const actor={connected:true,command:async()=>{}};
   await assert.rejects(()=>runSyntheticLoadProfile({
     id:"too-fast",players:1,actorIds:["one"],command:"/help",
-    durationSeconds:1,actionsPerSecond:1000,minimumRateRatio:1
+    durationSeconds:3600,actionsPerSecond:1000,minimumRateRatio:1
   },new Map([["one",actor]])),/100000 dispatch safety budget/);
 });
