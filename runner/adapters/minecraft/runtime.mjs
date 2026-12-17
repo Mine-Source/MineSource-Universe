@@ -296,6 +296,8 @@ export function assessPokaYokeCoverage(manifest={}) {
 
 export function validateRuntimeManifest(manifest) {
   const errors=[];
+  if(!/^[a-f0-9]{64}$/i.test(String(manifest.artifact?.sha256||"")))
+    errors.push("artifact.sha256 must pin the exact plugin JAR bytes.");
   const platforms=manifest.platforms||[];
   for(const name of ["Paper","Spigot"]) {
     const p=platforms.find(x=>x.name===name&&x.required===true);
