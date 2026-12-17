@@ -236,6 +236,44 @@ export function resolveSupportPlugins(providers=[]) {
   return {all:resolved,active:resolved.filter(provider=>provider.available)};
 }
 
+export function assessPokaYokeCoverage(manifest={}) {
+  const configured=manifest.pokaYoke?.requiredDimensions||[];
+  const scenarios=manifest.scenarios||[];
+  const exemptions=manifest.pokaYoke?.notApplicableDimensions||[];
+  const coveredBy=new Map();
+  const errors=[];
+  const exemptedBy=new Map();
+  for(const scenario of scenarios) {
+    if(scenario.required===false) continue;
+    for(const dimension of scenario.covers||[]) {
+      if(!coveredBy.has(dimension)) coveredBy.set(dimension,[]);
+      coveredBy.get(dimension).push(scenario.id);
+    }
+  }
+  for(const entry of exemptions) {
+    const dimension=String(entry?.dimension||"");
+    const justification=String(entry?.justification||"").trim();
+    if(!configured.includes(dimension)) errors.push("Poka-Yoke not-applicable dimension is not declared required: "+dimension);
+    if(exemptedBy.has(dimension)) errors.push("Poka-Yoke not-applicable dimension is duplicated: "+dimension);
+    if(justification.length<20) errors.push("Poka-Yoke exemption for "+dimension+" requires a justification of at least 20 characters.");
+    exemptedBy.set(dimension,justification);
+  }
+  for(const dimension of configured) {
+    const covered=coveredBy.has(dimension);
+    const exempted=exemptedBy.has(dimension);
+    if(covered&&exempted) errors.push("Poka-Yoke dimension "+dimension+" cannot be both tested and marked not applicable.");
+    else if(!covered&&!exempted) errors.push("Poka-Yoke dimension has no required executable scenario or justified exemption: "+dimension);
+  }
+  return {
+    passed:errors.length===0,
+    required:configured.length,
+    covered:[...coveredBy.keys()].filter(dimension=>configured.includes(dimension)),
+    exempted:[...exemptedBy.keys()],
+    missing:configured.filter(dimension=>!coveredBy.has(dimension)&&!exemptedBy.has(dimension)),
+    errors
+  };
+}
+
 export function validateRuntimeManifest(manifest) {
   const errors=[];
   const platforms=manifest.platforms||[];
@@ -417,6 +455,7 @@ export function validateRuntimeManifest(manifest) {
         errors.push(policy.id+" routing scenario "+id+" must run on both Paper and Spigot.");
     }
   }
+  errors.push(...assessPokaYokeCoverage(manifest).errors);
   return errors;
 }
 
