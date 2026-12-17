@@ -26,7 +26,7 @@ test("manifest inspection rejects actor counts beyond the runtime resource budge
 });
 test("manifest inspection blocks an empty required platform matrix",()=>{
   const result=inspectManifest({runnerContract:3,schemaVersion:1,plugin:{id:"x",repository:"Mine-Source/x"},
-    platforms:[{name:"Paper",required:true}]});
+    platforms:[]});
   assert.equal(result.valid,false); assert.ok(result.errors.some(e=>e.includes("At least one required Bukkit runtime platform")));
 });
 test("empty report cannot be marked as passed",()=>{
