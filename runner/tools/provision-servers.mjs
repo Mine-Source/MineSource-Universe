@@ -6,10 +6,43 @@ import { spawn } from "node:child_process";
 function sha256(file) {
   return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
-async function requestJson(url,headers) {
-  const response=await fetch(url,{headers,signal:AbortSignal.timeout(30000)});
-  if(!response.ok) throw new Error("HTTP "+response.status+" for "+url);
-  return await response.json();
+const MAX_PAPER_METADATA_BYTES=4*1024*1024;
+const PAPER_API_HOST="fill.papermc.io";
+function assertPaperApiUrl(value) {
+  let parsed;
+  try { parsed=new URL(value); } catch { throw new Error("Paper API URL is invalid."); }
+  if(parsed.protocol!=="https:"||parsed.hostname!==PAPER_API_HOST||parsed.username||parsed.password||parsed.port)
+    throw new Error("Paper API URL must use the official HTTPS API host.");
+  return parsed;
+}
+export async function requestJson(url,headers={},fetchImpl=fetch) {
+  let current=assertPaperApiUrl(url), response;
+  for(let redirects=0;redirects<=2;redirects++) {
+    response=await fetchImpl(current,{headers,redirect:"manual",signal:AbortSignal.timeout(30000)});
+    if(![301,302,303,307,308].includes(response.status)) break;
+    const location=response.headers.get("location");
+    if(!location||redirects===2) throw new Error("Paper API redirect limit exceeded or location missing.");
+    current=assertPaperApiUrl(new URL(location,current).toString());
+  }
+  if(!response?.ok) throw new Error("HTTP "+(response?.status??"unknown")+" for "+current);
+  const declared=Number(response.headers.get("content-length")||0);
+  if(declared>MAX_PAPER_METADATA_BYTES) throw new Error("Paper API metadata exceeds the maximum permitted response size.");
+  if(!response.body) throw new Error("Paper API response has no readable body.");
+  const reader=response.body.getReader(),chunks=[]; let bytes=0;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      bytes+=value.byteLength;
+      if(bytes>MAX_PAPER_METADATA_BYTES) {
+        await reader.cancel();
+        throw new Error("Paper API metadata exceeds the maximum permitted response size.");
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally { reader.releaseLock(); }
+  try { return JSON.parse(Buffer.concat(chunks,bytes).toString("utf8")); }
+  catch { throw new Error("Paper API returned invalid JSON."); }
 }
 const MAX_SERVER_ARTIFACT_BYTES=512*1024*1024;
 const PAPER_DOWNLOAD_HOST="fill-data.papermc.io";
