@@ -49,6 +49,19 @@ export class EphemeralMinecraftServer {
   }
 
   async start() {
+    try {
+      return await this.startInternal();
+    } catch(error) {
+      try {
+        await this.cleanup();
+      } catch(cleanupError) {
+        error.message=String(error.message||error)+"; startup cleanup failed: "+String(cleanupError?.message||cleanupError);
+      }
+      throw error;
+    }
+  }
+
+  async startInternal() {
     const {platform,serverJar,pluginJar,pluginName,java="java",startupTimeoutSeconds=180,javaArgs=[],supportPluginJars=[],supportPluginNames=[]}=this.options;
     if(!["Paper","Spigot","Purpur"].includes(platform)) throw new Error("Unsupported Bukkit server platform: "+platform);
     if(!fs.existsSync(serverJar)) throw new Error(platform+" server JAR missing: "+serverJar);
@@ -121,8 +134,12 @@ export class EphemeralMinecraftServer {
     if(!this.rcon) await this.connectRcon();
     return await this.rcon.send(String(command));
   }
-  async stop(timeoutMs=20000) {
-    if(this.stopping) return this.stopResult;
+  stop(timeoutMs=20000) {
+    if(!this.stopPromise) this.stopPromise=this.stopInternal(timeoutMs);
+    return this.stopPromise;
+  }
+
+  async stopInternal(timeoutMs=20000) {
     this.stopping=true;
     const proc=this.process;
     let forcedKill=false;
