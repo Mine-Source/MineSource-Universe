@@ -44,7 +44,7 @@ test("protocol fuzzer refuses non-loopback targets and unbounded limits", async 
     );
     await assert.rejects(
       () => runLocalProtocolFuzz(runtime, { maxCases: 10000 }),
-      /between 1 and 64/
+      /unique corpus cases/
     );
   } finally {
     await new Promise(resolve => listener.close(resolve));
@@ -56,6 +56,15 @@ test("protocol fuzzer stops when the sandbox process has exited", async () => {
   try {
     runtime.process.exitCode = 1;
     await assert.rejects(() => runLocalProtocolFuzz(runtime), /running ephemeral Minecraft process/);
+  } finally {
+    await new Promise(resolve => listener.close(resolve));
+  }
+});
+
+test("protocol fuzzer rejects requests larger than the unique corpus", async () => {
+  const { listener, runtime } = await fixture();
+  try {
+    await assert.rejects(() => runLocalProtocolFuzz(runtime, { maxCases: 7 }), /unique corpus cases/);
   } finally {
     await new Promise(resolve => listener.close(resolve));
   }
