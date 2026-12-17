@@ -61,4 +61,8 @@ test("security workflow scans both runner languages",()=>{
   const jobs=Object.values(workflow.jobs);
   assert.ok(jobs.some(job=>job.steps.some(step=>step.with?.languages==="javascript")));
   assert.ok(jobs.some(job=>job.steps.some(step=>step.with?.languages==="java")));
+  const javaJob=jobs.find(job=>job.steps.some(step=>step.with?.languages==="java"));
+  const bridgeBuild=javaJob.steps.find(step=>String(step.name).includes("Build the test-only Bukkit bridge"));
+  assert.ok(bridgeBuild,"CodeQL Java must compile the vendored test bridge");
+  assert.match(bridgeBuild.run,/\.github\/minesource-assurance\/runner\/adapters\/minecraft\/permission-bridge\/pom\.xml/);
 });
