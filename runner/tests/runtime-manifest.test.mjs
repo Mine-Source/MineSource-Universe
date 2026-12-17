@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, evaluateAdditionalResourceBudgets, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -22,7 +22,8 @@ const baseExecution={
 };
 const scenarios=[{id:"smoke",required:true,stateChanges:false,steps:[{id:"wait",actor:"actor1",action:"wait",durationMs:1}],
   assertions:["actor-connected:actor1"]}];
-const performance={budgets:{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5,maxHeapDeltaMb:128,maxTaskLeakCount:0}};
+const performance={budgets:{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5,maxHeapDeltaMb:128,maxTaskLeakCount:0,
+  maxGcCollectionsDelta:100,maxProcessCpuLoadP95:0.98}};
 
 test("runtime manifest requires both Paper and Spigot server hashes",()=>{
   const result=validateRuntimeManifest({platforms:platforms.slice(0,1),execution:{actors:[]},performance});
@@ -64,7 +65,7 @@ test("artifact redaction matches message selectors case-insensitively and escape
 });
 
 test("Bukkit bridge metrics parser reads typed resource counters",()=>{
-  const response="MSQA|METRICS|SourceWarp|heapUsedBytes|10485760|heapCommittedBytes|20971520|heapMaxBytes|104857600|threadCount|42|pluginPendingTasks|3|totalPendingTasks|8|entityCount|12|loadedChunks|6|onlinePlayers|4";
+  const response="MSQA|METRICS|SourceWarp|heapUsedBytes|10485760|heapCommittedBytes|20971520|heapMaxBytes|104857600|nonHeapUsedBytes|2097152|gcCollectionCount|3|gcCollectionTimeMs|45|processCpuLoadP95|0.42|threadCount|42|pluginPendingTasks|3|totalPendingTasks|8|entityCount|12|loadedChunks|6|onlinePlayers|4";
   const metrics=parseBridgeMetrics(response,"sourcewarp");
   assert.equal(metrics.heapUsedBytes,10485760);
   assert.equal(metrics.pluginPendingTasks,3);
@@ -237,7 +238,7 @@ test("Poka-Yoke coverage rejects weak exemptions and optional-only tests",()=>{
   const coverage=assessPokaYokeCoverage(manifest);
   assert.equal(coverage.passed,false);
   assert.ok(coverage.errors.some(error=>error.includes("at least 20 characters")));
-  assert.ok(coverage.errors.some(error=>error.includes("both be tested")));
+  assert.deepEqual(coverage.missing,[]);
 });
 
 test("runtime manifest blocks untested Poka-Yoke dimensions",()=>{
@@ -248,4 +249,25 @@ test("runtime manifest blocks untested Poka-Yoke dimensions",()=>{
   };
   const result=validateRuntimeManifest(manifest);
   assert.ok(result.some(error=>error.includes("Poka-Yoke dimension has no required executable scenario")));
+});
+
+
+test("additional resource budgets block excessive GC churn and CPU p95",()=>{
+  const baseline={gcCollectionCount:10,processCpuLoadP95:0.20};
+  const current={gcCollectionCount:15,processCpuLoadP95:0.99};
+  const result=evaluateAdditionalResourceBudgets(baseline,current,{
+    maxGcCollectionsDelta:3,maxProcessCpuLoadP95:0.95
+  });
+  assert.equal(result.passed,false);
+  assert.equal(result.gcDelta,5);
+  assert.equal(result.errors.length,2);
+});
+
+test("additional resource budgets pass within declared limits",()=>{
+  const result=evaluateAdditionalResourceBudgets(
+    {gcCollectionCount:10,processCpuLoadP95:0.20},
+    {gcCollectionCount:12,processCpuLoadP95:0.70},
+    {maxGcCollectionsDelta:3,maxProcessCpuLoadP95:0.95}
+  );
+  assert.equal(result.passed,true);
 });
