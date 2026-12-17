@@ -112,14 +112,14 @@ test("uncancelled adapter work blocks cleanup after cancellation grace",async()=
     steps:[{id:"mutate",action:"mutate",actor:"admin"}]
   },{
     execute:async()=>new Promise(resolve=>{
-      setTimeout(()=>{operationSettled=true;resolve(true);},100);
+      setTimeout(()=>{operationSettled=true;resolve(true);},1200);
     }),
     assert:async()=>true,
     cleanup:async()=>{cleanupCalled=true;}
   },{}, {stepTimeoutSeconds:1,scenarioTimeoutSeconds:1,cleanupTimeoutSeconds:1,cancellationGraceSeconds:0.01});
   assert.equal(result.status,"failed");
   assert.equal(cleanupCalled,false);
-  assert.equal(operationSettled,true);
+  assert.equal(operationSettled,false);
   assert.equal(result.cleanup[0].status,"blocked");
   assert.match(result.errors.join(" "),/cleanup was blocked/);
 });
