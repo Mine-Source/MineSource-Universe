@@ -14,7 +14,7 @@ test("generic lifecycle-only plugin is not forced to implement a GUI or economy"
   const result=inspectDomainCoverage({
     plugin:{domain:"generic",capabilities:["lifecycle"]},
     inventory:{events:[{id:"lifecycle"}]},
-    scenarios:[{id:"startup-and-shutdown",covers:profile.commonDimensions}]
+    scenarios:[{id:"startup-and-shutdown",covers:[...profile.commonDimensions,...profile.capabilities.lifecycle.dimensions]}]
   });
   assert.equal(result.valid,true);
   assert.deepEqual(result.errors,[]);
@@ -28,7 +28,7 @@ test("warp teleport capability activates safe-location and async chunk tests",()
     },
     scenarios:[
       ...["safe-location","world-border-and-claim","async-chunk-loading","logout-during-teleport","no-safe-location"]
-        .map(id=>({id,covers:domainProfile("warp").capabilities.teleport.dimensions}))
+        .map(id=>({id,covers:[...domainProfile("warp").commonDimensions,...domainProfile("warp").capabilities.teleport.dimensions]}))
     ]
   });
   assert.equal(result.valid,true);
