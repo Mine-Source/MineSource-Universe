@@ -33,15 +33,18 @@ export class SyntheticMinecraftClient {
       }
       this.eventsTextTruncated++;
     }
+    const safeExtra={};
+    if(typeof extra?.action==="string") safeExtra.action=extra.action.slice(0,32);
+    if(Number.isSafeInteger(extra?.entityId)) safeExtra.entityId=extra.entityId;
     const event={
+      ...safeExtra,
       sequence:++this.sequence,
       at:Date.now(),
       actor:this.options.username,
       role:this.options.role,
       channel,
       text:boundedText,
-      ...(textTruncated?{textTruncated:true,originalTextBytes}:{}),
-      ...extra
+      ...(textTruncated?{textTruncated:true,originalTextBytes}:{})
     };
     this.events.push(event);
     const overflow=this.events.length-this.options.maxEvents;
