@@ -183,7 +183,8 @@
       "maxHeapDeltaMb": 128,
       "maxTaskLeakCount": 0,
       "maxTickIntervalDeltaP95Ms": 5
-    }
+    },
+    "warmupSeconds": 10
   },
   "evidence": {
     "json": true,
