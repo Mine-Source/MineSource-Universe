@@ -51,3 +51,13 @@ test("synthetic client event text is UTF-8 bounded and records truncation",()=>{
   assert.equal(client.eventsTextTruncated,1);
   assert.equal(client.snapshot()[0].text,event.text);
 });
+
+test("synthetic client event metadata cannot override bounded event fields",()=>{
+  const client=new SyntheticMinecraftClient({port:25565,username:"MSQguest",maxEvents:100});
+  const event=client.recordEvent("chat","safe",{text:"x".repeat(100000),sequence:999,action:"a".repeat(100),unexpected:"payload"});
+  assert.equal(event.text,"safe");
+  assert.equal(event.sequence,1);
+  assert.equal(event.action,"a".repeat(32));
+  assert.equal(Object.hasOwn(event,"unexpected"),false);
+  assert.ok(Buffer.byteLength(JSON.stringify(event),"utf8")<MAX_CLIENT_EVENT_TEXT_BYTES*2);
+});
