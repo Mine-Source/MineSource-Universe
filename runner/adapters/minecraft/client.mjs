@@ -71,13 +71,18 @@ export class SyntheticMinecraftClient {
     bot.on("error",error=>record("client-error",error?.message||error));
 
     const timeoutController=new AbortController();
+    let rejectSpawn=null;
     const outerAbort=()=>{
+      const reason=signal?.reason||new Error("Synthetic player connection aborted.");
+      timeoutController.abort();
       try { bot.quit("QA scenario aborted"); } catch {}
+      rejectSpawn?.(reason);
     };
     signal?.addEventListener("abort",outerAbort,{once:true});
     try {
       return await Promise.race([
         new Promise((resolve,reject)=>{
+          rejectSpawn=reject;
           bot.once("spawn",()=>{
             this.connected=true;
             record("lifecycle","spawn");
@@ -85,6 +90,7 @@ export class SyntheticMinecraftClient {
           });
           bot.once("kicked",reason=>reject(new Error(this.options.username+" kicked: "+String(reason))));
           bot.once("error",reject);
+          if(signal?.aborted) outerAbort();
         }),
         delay(timeoutMs,undefined,{signal:timeoutController.signal}).then(()=>{
           try { bot.quit("spawn timeout"); } catch {}
