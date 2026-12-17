@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, evaluateAdditionalResourceBudgets, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
+import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, evaluateAdditionalResourceBudgets, runSyntheticLoadProfile, resolveSupportPlugins, MAX_RUNTIME_ACTORS, clientEventBufferLimit } from "../adapters/minecraft/runtime.mjs";
 
 const platforms=["Paper","Spigot"].map(name=>({
   name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
@@ -332,4 +332,23 @@ test("runtime manifest rejects protocol fuzzing from a player actor",()=>{
 test("runtime manifest rejects an unpinned plugin artifact",()=>{
   const result=validateRuntimeManifest({artifact:{sha256:"bad"},plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,performance});
   assert.ok(result.some(error=>error.includes("artifact.sha256")));
+});
+
+test("runtime actor count is bounded before provisioning synthetic players",()=>{
+  const actors=Array.from({length:MAX_RUNTIME_ACTORS+1},(_,i)=>({
+    id:"bounded-actor-"+i,role:i===0?"console":"player",permissions:[]
+  }));
+  const result=validateRuntimeManifest({
+    artifact,plugin:{name:"Test"},platforms,
+    execution:{...baseExecution,actors},scenarios,performance
+  });
+  assert.ok(result.some(error=>error.includes("at most "+MAX_RUNTIME_ACTORS+" total actors")));
+});
+
+test("synthetic client event retention has a global budget across actors",()=>{
+  assert.equal(clientEventBufferLimit(1),20000);
+  assert.equal(clientEventBufferLimit(2),10000);
+  assert.equal(clientEventBufferLimit(64),312);
+  assert.throws(()=>clientEventBufferLimit(0),/between 1 and/);
+  assert.throws(()=>clientEventBufferLimit(65),/between 1 and/);
 });
