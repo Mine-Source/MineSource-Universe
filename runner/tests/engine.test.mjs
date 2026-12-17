@@ -103,6 +103,27 @@ test("explicit failed step observations block a scenario and still execute clean
 });
 
 
+test("uncancelled adapter work blocks cleanup after cancellation grace",async()=>{
+  let cleanupCalled=false;
+  let operationSettled=false;
+  const result=await executeScenario({
+    id:"uncancelled-operation",domain:"functional",stateChanges:true,
+    assertions:["state-restored"],cleanup:["restore-world"],
+    steps:[{id:"mutate",action:"mutate",actor:"admin"}]
+  },{
+    execute:async()=>new Promise(resolve=>{
+      setTimeout(()=>{operationSettled=true;resolve(true);},100);
+    }),
+    assert:async()=>true,
+    cleanup:async()=>{cleanupCalled=true;}
+  },{}, {stepTimeoutSeconds:1,scenarioTimeoutSeconds:1,cleanupTimeoutSeconds:1,cancellationGraceSeconds:0.01});
+  assert.equal(result.status,"failed");
+  assert.equal(cleanupCalled,false);
+  assert.equal(operationSettled,true);
+  assert.equal(result.cleanup[0].status,"blocked");
+  assert.match(result.errors.join(" "),/cleanup was blocked/);
+});
+
 test("cleanup timeout aborts its operation and blocks later cleanup actions",async()=>{
   let cleanupAborted=false;
   let secondCleanupStarted=false;
