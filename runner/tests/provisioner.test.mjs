@@ -23,3 +23,33 @@ test("artifact SHA-256 is represented by exact bytes",()=>{
   const digest=createHash("sha256").update("test").digest("hex");
   assert.match(digest,/^[a-f0-9]{64}$/);
 });
+test("Paper artifact downloads reject untrusted hosts and redirects before writing",async()=>{
+  const { downloadVerified }=await import("../tools/provision-servers.mjs");
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"qa-paper-download-"));
+  const destination=path.join(dir,"server.jar");
+  const checksum=createHash("sha256").update("safe").digest("hex");
+  let requests=0;
+  try {
+    await assert.rejects(()=>downloadVerified("https://evil.example/server.jar",destination,checksum,{},async()=>{requests++;}),/official HTTPS artifact host/);
+    await assert.rejects(()=>downloadVerified("https://fill-data.papermc.io/server.jar",destination,checksum,{},async()=>new Response(null,{status:302,headers:{location:"https://evil.example/payload"}})),/official HTTPS artifact host/);
+    assert.equal(requests,0);
+    assert.equal(fs.existsSync(destination),false);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+test("Paper artifact downloads enforce checksum and create files without overwrite",async()=>{
+  const { downloadVerified }=await import("../tools/provision-servers.mjs");
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"qa-paper-download-"));
+  const destination=path.join(dir,"server.jar");
+  const bytes=Buffer.from("verified artifact");
+  const checksum=createHash("sha256").update(bytes).digest("hex");
+  const fakeFetch=async()=>new Response(bytes,{status:200,headers:{"content-length":String(bytes.length)}});
+  try {
+    await assert.rejects(()=>downloadVerified("https://fill-data.papermc.io/server.jar",destination,"0".repeat(64),{},fakeFetch),/SHA-256 mismatch/);
+    assert.equal(fs.existsSync(destination),false);
+    const result=await downloadVerified("https://fill-data.papermc.io/server.jar",destination,checksum,{},fakeFetch);
+    assert.equal(result.sha256,checksum);
+    assert.equal(fs.readFileSync(destination).toString(),bytes.toString());
+    assert.equal(fs.statSync(destination).mode&0o777,0o600);
+    await assert.rejects(()=>downloadVerified("https://fill-data.papermc.io/server.jar",destination,checksum,{},fakeFetch),error=>error.code==="EEXIST");
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
