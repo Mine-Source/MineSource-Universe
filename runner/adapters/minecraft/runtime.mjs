@@ -513,8 +513,10 @@ export async function runMinecraftMatrix(manifest, options={}) {
       }
 
       const adapter=createMinecraftScenarioAdapter({server,actors,manifest});
+      const warmupSeconds=Math.max(5,Math.min(120,Number(manifest.performance.warmupSeconds||10)));
+      await delay(warmupSeconds*1000);
       const baselineMetrics=await readBridgeMetrics(server,manifest.plugin.name);
-      metrics.push({platform:platform.name,stage:"baseline",...baselineMetrics});
+      metrics.push({platform:platform.name,stage:"baseline",warmupSeconds,...baselineMetrics});
       addCheck(report,{id:"runtime."+platform.name+".startup",status:"passed",evidence:"pending"});
 
       for(const scenario of manifest.scenarios.filter(s=>!s.platforms||s.platforms.includes(platform.name))) {
