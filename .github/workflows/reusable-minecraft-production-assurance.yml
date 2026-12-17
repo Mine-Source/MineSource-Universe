@@ -74,15 +74,28 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
-          cache: maven
       - name: Checkout central Universe runner
         uses: actions/checkout@v7
         with:
           repository: Mine-Source/MineSource-Universe
           ref: ${{ inputs.universe_ref }}
           path: .minesource-universe
-      - name: Build and test plugin artifact
+      - name: Require exactly one supported plugin build system
+        shell: bash
+        run: |
+          if [[ -f pom.xml && -f gradlew ]] || [[ ! -f pom.xml && ! -f gradlew ]]; then
+            echo "Provide exactly one supported build entry point: pom.xml or gradlew." >&2
+            exit 1
+          fi
+      - name: Build and test Maven plugin artifact
+        if: hashFiles('pom.xml') != ''
         run: mvn -B clean verify
+      - name: Build and test Gradle plugin artifact
+        if: hashFiles('gradlew') != ''
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean build
       - name: Resolve exact plugin JAR
         id: plugin
         shell: bash
