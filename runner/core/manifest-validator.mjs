@@ -40,14 +40,18 @@ export function inspectManifest(manifest) {
   }
   need(/^[a-f0-9]{64}$/i.test(String(manifest.artifact?.sha256||"")),"artifact.sha256 must pin the exact plugin JAR bytes");
   const platforms=manifest.platforms||[];
-  const requiredPlatforms=new Set(platforms.filter(p=>p.required).map(p=>p.name));
-  for(const name of ["Paper","Spigot"]) need(requiredPlatforms.has(name),"Required runtime platform missing: "+name);
-  for(const name of ["Paper","Spigot"]) {
-    const p=platforms.find(x=>x.name===name&&x.required);
-    if(p) {
-      need(Boolean(p.minecraftVersion&&p.serverVersion),"Platform "+name+" must pin Minecraft and server versions");
-      need(Boolean(p.serverJarPath),"Platform "+name+" must declare serverJarPath");
-      need(/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||"")),"Platform "+name+" must pin serverJarSha256");
+  const supportedRuntimePlatforms=new Set(["Paper","Spigot","Purpur"]);
+  const requiredPlatformEntries=platforms.filter(p=>p.required===true);
+  need(requiredPlatformEntries.length>0,"At least one required Bukkit runtime platform must be declared");
+  const platformNames=new Set();
+  for(const p of platforms) {
+    need(!platformNames.has(p.name),"Duplicate platform entry: "+p.name);
+    platformNames.add(p.name);
+    if(p.required===true) {
+      need(supportedRuntimePlatforms.has(p.name),"Required platform is not supported by the Minecraft runtime adapter: "+p.name);
+      need(Boolean(p.minecraftVersion&&p.serverVersion),"Platform "+p.name+" must pin Minecraft and server versions");
+      need(Boolean(p.serverJarPath),"Platform "+p.name+" must declare serverJarPath");
+      need(/^[a-f0-9]{64}$/i.test(String(p.serverJarSha256||"")),"Platform "+p.name+" must pin serverJarSha256");
     }
   }
   const inventory=manifest.inventory||{};
