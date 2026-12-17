@@ -14,6 +14,7 @@ export function inspectManifest(manifest) {
       errors.push("Plugin domain profile could not be loaded: "+String(error?.message||error));
     }
   }
+  need(/^[a-f0-9]{64}$/i.test(String(manifest.artifact?.sha256||"")),"artifact.sha256 must pin the exact plugin JAR bytes");
   const platforms=manifest.platforms||[];
   const requiredPlatforms=new Set(platforms.filter(p=>p.required).map(p=>p.name));
   for(const name of ["Paper","Spigot"]) need(requiredPlatforms.has(name),"Required runtime platform missing: "+name);
