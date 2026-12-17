@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Ajv from "ajv";
+import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
 export function createReport(subject, runner) {
@@ -139,7 +139,7 @@ export function toAssuranceReport(report,environment={}) {
   const repoRoot=path.resolve(path.dirname(currentFile),"../..");
   const schemaPath=path.join(repoRoot,"schemas","assurance-report.schema.json");
   const schema=JSON.parse(fs.readFileSync(schemaPath,"utf8"));
-  const ajv=new Ajv({allErrors:true,strict:false});
+  const ajv=new Ajv2020({allErrors:true,strict:false});
   addFormats(ajv);
   const validate=ajv.compile(schema);
   if(!validate(result)) {
