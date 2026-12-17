@@ -15,7 +15,7 @@ Each adapter lives in Universe and implements the core scenario interface. Plugi
 
 ## Minecraft adapters
 
-Paper and Spigot are independent mandatory adapters. The same built JAR/hash must be used on both. An implementation that only boots Paper is incomplete. Spigot compilation/runtime must not be silently replaced by Paper or Purpur.
+Paper, Spigot and Purpur are selectable Bukkit runtime targets. Each plugin declares exactly the platforms it supports and requires in its manifest; the runner executes every required target and never invents compatibility. The same built JAR/hash is used across the declared matrix. A missing target must never be silently substituted by another server implementation.
 
 A Minecraft adapter must be able to:
 - start and stop a pinned server build; verify checksum and startup readiness;
