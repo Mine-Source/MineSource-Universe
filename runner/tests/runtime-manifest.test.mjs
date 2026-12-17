@@ -64,6 +64,144 @@ test("artifact redaction matches message selectors case-insensitively and escape
   assert.match(output,/Bearer \[REDACTED\]/);
 });
 
+test("artifact redaction cannot reinsert matched secrets through replacement tokens in policy IDs",()=>{
+  const manifest={messagePolicies:[{id:"test("Bukkit bridge metrics parser reads typed resource counters",()=>{-import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, evaluateAdditionalResourceBudgets, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
+
+const platforms=["Paper","Spigot"].map(name=>({
+  name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
+  javaVersion:21,javaExecutable:"java",serverJarPath:name+".jar",serverJarSha256:"b".repeat(64)
+}));
+const baseActors=["console","admin","issuer","target","bystander","player"].map((role,i)=>({
+  id:"actor"+i,role,permissions:[],deniedPermissions:[]
+}));
+const baseExecution={
+  actors:baseActors,
+  permissionBridgeJarPath:"bridge.jar",
+  permissionBridgeSha256:"c".repeat(64),
+  permissionBridgeApiVersion:"1.21.11-R0.1-SNAPSHOT",
+  clientVersion:"1.21.11",
+  timeouts:{startupSeconds:120,stepSeconds:30,scenarioSeconds:180,shutdownSeconds:20}
+};
+const scenarios=[{id:"smoke",required:true,stateChanges:false,steps:[{id:"wait",actor:"actor1",action:"wait",durationMs:1}],
+  assertions:["actor-connected:actor1"]}];
+const performance={budgets:{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5,maxHeapDeltaMb:128,maxTaskLeakCount:0,
+  maxGcCollectionsDelta:100,maxProcessCpuLoadP95:0.98}};
+
+test("runtime manifest requires both Paper and Spigot server hashes",()=>{
+  const result=validateRuntimeManifest({platforms:platforms.slice(0,1),execution:{actors:[]},performance});
+  assert.ok(result.some(e=>e.includes("Spigot")));
+});
+test("runtime manifest requires console/admin/issuer/target/bystander/player roles",()=>{
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors:baseActors.filter(a=>a.role!=="target")},scenarios,performance});
+  assert.ok(result.some(e=>e.includes("target")));
+});
+test("runtime manifest accepts pinned Paper and Spigot plus privacy actors",()=>{
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,performance});
+  assert.deepEqual(result,[]);
+});
+test("runtime manifest rejects duplicate normalized usernames",()=>{
+  const actors=[...baseActors,{id:"actor-0",role:"player",permissions:[]}];
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors},scenarios,performance});
+  assert.ok(result.some(e=>e.includes("collide")));
+});
+test("runtime manifest requires bridge SHA and executable assertions",()=>{
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,permissionBridgeSha256:"bad"},scenarios:[{...scenarios[0],assertions:[]}],performance});
+  assert.ok(result.some(e=>e.includes("permissionBridgeSha256")));
+  assert.ok(result.some(e=>e.includes("no assertions")));
+});
+test("Java version parser handles legacy and modern version formats",()=>{
+  assert.deepEqual(parseJavaMajor('openjdk version "21.0.2" 2024-01-16'),{major:21,version:"21.0.2"});
+  assert.deepEqual(parseJavaMajor('openjdk version "25-ea" 2025-03-18'),{major:25,version:"25-ea"});
+  assert.deepEqual(parseJavaMajor('java version "1.8.0_402"'),{major:8,version:"1.8.0_402"});
+});
+test("Java version parser rejects unknown output",()=>{
+  assert.throws(()=>parseJavaMajor("Java runtime unavailable"),/Could not determine/);
+});
+test("artifact redaction matches message selectors case-insensitively and escapes regex syntax",()=>{
+  const manifest={messagePolicies:[{id:"private-pm",contentPattern:"Secret.*Token"}]};
+  const output=redactText("secret.*token leaked; Password=hunter2; Bearer abc.def",manifest);
+  assert.match(output,/\[REDACTED:private-pm\]/);
+  assert.doesNotMatch(output,/secret\.\*token/i);
+  assert.match(output,/Password=\[REDACTED\]/);
+  assert.match(output,/Bearer \[REDACTED\]/);
+});
+
+-$\u0027",contentPattern:"super-secret-value"}]};
+  const output=redactText("super-secret-value",manifest);
+  assert.equal(output,"[REDACTED:test("Bukkit bridge metrics parser reads typed resource counters",()=>{-import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { validateRuntimeManifest, assessPokaYokeCoverage, parseJavaMajor, redactText, parseBridgeMetrics, parseBridgeInfo, evaluatePerformanceDelta, evaluateAdditionalResourceBudgets, runSyntheticLoadProfile, resolveSupportPlugins } from "../adapters/minecraft/runtime.mjs";
+
+const platforms=["Paper","Spigot"].map(name=>({
+  name,required:true,minecraftVersion:"1.21.11",serverVersion:name+"-build-pinned",
+  javaVersion:21,javaExecutable:"java",serverJarPath:name+".jar",serverJarSha256:"b".repeat(64)
+}));
+const baseActors=["console","admin","issuer","target","bystander","player"].map((role,i)=>({
+  id:"actor"+i,role,permissions:[],deniedPermissions:[]
+}));
+const baseExecution={
+  actors:baseActors,
+  permissionBridgeJarPath:"bridge.jar",
+  permissionBridgeSha256:"c".repeat(64),
+  permissionBridgeApiVersion:"1.21.11-R0.1-SNAPSHOT",
+  clientVersion:"1.21.11",
+  timeouts:{startupSeconds:120,stepSeconds:30,scenarioSeconds:180,shutdownSeconds:20}
+};
+const scenarios=[{id:"smoke",required:true,stateChanges:false,steps:[{id:"wait",actor:"actor1",action:"wait",durationMs:1}],
+  assertions:["actor-connected:actor1"]}];
+const performance={budgets:{maxMsptDeltaP95:2,maxTickIntervalDeltaP95Ms:5,maxHeapDeltaMb:128,maxTaskLeakCount:0,
+  maxGcCollectionsDelta:100,maxProcessCpuLoadP95:0.98}};
+
+test("runtime manifest requires both Paper and Spigot server hashes",()=>{
+  const result=validateRuntimeManifest({platforms:platforms.slice(0,1),execution:{actors:[]},performance});
+  assert.ok(result.some(e=>e.includes("Spigot")));
+});
+test("runtime manifest requires console/admin/issuer/target/bystander/player roles",()=>{
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors:baseActors.filter(a=>a.role!=="target")},scenarios,performance});
+  assert.ok(result.some(e=>e.includes("target")));
+});
+test("runtime manifest accepts pinned Paper and Spigot plus privacy actors",()=>{
+  const result=validateRuntimeManifest({plugin:{name:"Test"},platforms,execution:baseExecution,scenarios,performance});
+  assert.deepEqual(result,[]);
+});
+test("runtime manifest rejects duplicate normalized usernames",()=>{
+  const actors=[...baseActors,{id:"actor-0",role:"player",permissions:[]}];
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,actors},scenarios,performance});
+  assert.ok(result.some(e=>e.includes("collide")));
+});
+test("runtime manifest requires bridge SHA and executable assertions",()=>{
+  const result=validateRuntimeManifest({platforms,execution:{...baseExecution,permissionBridgeSha256:"bad"},scenarios:[{...scenarios[0],assertions:[]}],performance});
+  assert.ok(result.some(e=>e.includes("permissionBridgeSha256")));
+  assert.ok(result.some(e=>e.includes("no assertions")));
+});
+test("Java version parser handles legacy and modern version formats",()=>{
+  assert.deepEqual(parseJavaMajor('openjdk version "21.0.2" 2024-01-16'),{major:21,version:"21.0.2"});
+  assert.deepEqual(parseJavaMajor('openjdk version "25-ea" 2025-03-18'),{major:25,version:"25-ea"});
+  assert.deepEqual(parseJavaMajor('java version "1.8.0_402"'),{major:8,version:"1.8.0_402"});
+});
+test("Java version parser rejects unknown output",()=>{
+  assert.throws(()=>parseJavaMajor("Java runtime unavailable"),/Could not determine/);
+});
+test("artifact redaction matches message selectors case-insensitively and escapes regex syntax",()=>{
+  const manifest={messagePolicies:[{id:"private-pm",contentPattern:"Secret.*Token"}]};
+  const output=redactText("secret.*token leaked; Password=hunter2; Bearer abc.def",manifest);
+  assert.match(output,/\[REDACTED:private-pm\]/);
+  assert.doesNotMatch(output,/secret\.\*token/i);
+  assert.match(output,/Password=\[REDACTED\]/);
+  assert.match(output,/Bearer \[REDACTED\]/);
+});
+
+-$\u0027]");
+  assert.doesNotMatch(output,/super-secret-value/);
+});
 test("Bukkit bridge metrics parser reads typed resource counters",()=>{
   const response="MSQA|METRICS|SourceWarp|heapUsedBytes|10485760|heapCommittedBytes|20971520|heapMaxBytes|104857600|nonHeapUsedBytes|2097152|gcCollectionCount|3|gcCollectionTimeMs|45|processCpuLoadP95|0.42|threadCount|42|pluginPendingTasks|3|totalPendingTasks|8|entityCount|12|loadedChunks|6|onlinePlayers|4";
   const metrics=parseBridgeMetrics(response,"sourcewarp");
