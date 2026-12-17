@@ -506,6 +506,11 @@ export async function runMinecraftMatrix(manifest, options={}) {
 
   const pluginJar=resolvePluginArtifact(manifest,options.pluginJar);
   const pluginHash=fileSha256(pluginJar);
+  const expectedPluginHash=String(manifest.artifact?.sha256||"").toLowerCase();
+  if(!/^[a-f0-9]{64}$/.test(expectedPluginHash))
+    throw new Error("Manifest must pin artifact.sha256 to the exact plugin JAR.");
+  if(pluginHash.toLowerCase()!==expectedPluginHash)
+    throw new Error("Plugin artifact SHA-256 mismatch: manifest does not describe the supplied JAR.");
   const discovered=inspectPluginJar(pluginJar);
   const discoveryComparisons=discovered.descriptors.map(descriptor=>compareDescriptorToManifest(descriptor,manifest));
   const discoveryFindings=discoveryComparisons.flatMap(comparison=>comparison.findings);
