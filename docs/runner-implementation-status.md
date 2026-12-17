@@ -14,8 +14,8 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 | Clientes sintéticos | Adaptador inicial implementado | Chat, comandos, inventarios, slots, clicks, title/actionbar/bossbar, disconnect/reconnect |
 | Puente Bukkit de QA | Implementado | Permisos reales, perfiles de actores, mundos fixture, contadores y fault injection SQLite confinado al sandbox |
 | GUI | Crawling declarativo inicial implementado | Recorre estados/rutas mediante rootCommand e allowlist explícita de nombres de ítems; límites de profundidad/estados/clicks; rutas stale fallan. No pulsa acciones arbitrarias ni descubre de forma mágica controles no declarados como navegación |
-| Fuzzing | Inicial | Corpus determinista de comandos con Unicode, límites, rutas y cadenas hostiles; todavía no es fuzzing de paquetes/protocolo |
-| Persistencia/chaos | Parcial | Inyección de bloqueo de escritura SQLite (BEGIN IMMEDIATE), liberación obligatoria, smoke test de bloqueo y recuperación. No cubre corrupción, disco lleno, corte de energía ni migraciones interrumpidas |
+| Fuzzing | Inicial | Corpus determinista de comandos y corpus pequeño de handshakes Minecraft malformados enviados solo a 127.0.0.1; no es fuzzing completo de paquetes, estados/protocolos ni rate flood |
+| Persistencia/chaos | Parcial | Inyección de bloqueo de escritura SQLite (BEGIN IMMEDIATE), liberación obligatoria, smoke test de bloqueo/recuperación y validación de limpieza. No cubre corrupción, disco lleno, corte de energía ni migraciones interrumpidas |
 | Perfiles de carga | Inicial | Comandos explícitos con jugadores sintéticos, tasa/tiempo acotados y verificación de dispatch |
 | Rendimiento | Parcial | Heap/non-heap, hilos, tasks, entidades/chunks, GC count/time, CPU process p95 aproximado, Paper MSPT p95 y Spigot tick interval p95; faltan campañas largas, atribución JFR y comparación estadística |
 | Poka-Yoke coverage | Implementado como gate | Cada dimensión obligatoria debe estar enlazada a escenario requerido o tener exención no aplicable justificada (mínimo 20 caracteres). No certifica que una prueba cubra todos los casos internos de esa dimensión |
@@ -29,7 +29,7 @@ Actualizado: 17-12-2026. Rama de desarrollo: `feat/universal-production-assuranc
 1. **Pilotos reales:** no se ha demostrado todavía la matriz completa contra dos plugins reales de dominios diferentes, con sus JARs y manifiestos, en Paper y Spigot.
 2. **GUI por plugin:** el crawler necesita root commands y allowlists reales del manifiesto. No equivale a recorrer de forma segura todos los botones/acciones de un plugin sin declarar sus fixtures.
 3. **Persistencia adicional:** SQLite lock y recovery smoke existen; faltan corrupción de DB, readonly, disco lleno, interrupción de migración/commit, recuperación después de restart y sistemas de persistencia distintos de SQLite.
-4. **Red/protocol abuse:** falta integración de packet replay/rate flood y fuzz específico de paquetes; el fuzz actual entra por comandos de jugador.
+4. **Red/protocol abuse:** ya hay una batería pequeña de handshakes malformados contra el puerto loopback del servidor efímero, con límite de seis casos y tasa acotada. Falta packet replay, variación de estados/protocolos, rate flood controlado y cobertura amplia de paquetes.
 5. **Security por plugin:** CodeQL en Universe analiza el runner, no reemplaza SAST/SCA del código fuente ni auditoría de cada plugin.
 6. **Anticheat:** falta corpus calibrado de movimiento legítimo/abusivo, jitter/latencia/replay y medición FP/FN por implementación.
 7. **Integraciones externas:** cada provider y versión requiere JAR fijado por SHA, fixture real y matriz de compatibilidad por plugin.
