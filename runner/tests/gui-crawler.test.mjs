@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { crawlMinecraftGui, guiStateFingerprint } from "../adapters/minecraft/gui-crawler.mjs";
+
+function fixture() {
+  let current = null;
+  const pages = {
+    main: { title: "Main", type: "chest", slots: [
+      { slot: 0, name: "compass", displayName: "Warps" },
+      { slot: 1, name: "stone", displayName: "Decoration" }
+    ] },
+    warps: { title: "Warps", type: "chest", slots: [
+      { slot: 4, name: "arrow", displayName: "Back" },
+      { slot: 8, name: "barrier", displayName: "Close" }
+    ] }
+  };
+  const client = {
+    connected: true,
+    command: async command => {
+      assert.equal(command, "/menu");
+      current = structuredClone(pages.main);
+    },
+    getWindow: () => current,
+    closeWindow: async () => { current = null; return true; },
+    clickSlot: async slot => {
+      if (current?.title === "Main" && slot === 0) current = structuredClone(pages.warps);
+      else if (current?.title === "Warps" && slot === 4) current = structuredClone(pages.main);
+      else if (current?.title === "Warps" && slot === 8) current = null;
+      else throw new Error("unexpected click " + slot);
+    }
+  };
+  return client;
+}
+
+test("GUI crawler discovers allowlisted navigation and terminal buttons", async () => {
+  const result = await crawlMinecraftGui(fixture(), {
+    rootCommand: "/menu",
+    readOnlyNavigationOnly: true,
+    allowedItemNames: ["compass", "arrow", "barrier"],
+    maxStates: 10,
+    maxDepth: 5,
+    maxClicks: 20,
+    waitMs: 50
+  });
+  assert.equal(result.passed, true);
+  assert.equal(result.states.length, 2);
+  assert.equal(result.transitions.length, 3);
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.truncated, false);
+});
+
+test("GUI crawler refuses to click without explicit read-only acknowledgement", async () => {
+  await assert.rejects(() => crawlMinecraftGui(fixture(), {
+    rootCommand: "/menu", allowedItemNames: ["compass"]
+  }), /readOnlyNavigationOnly/);
+});
+
+test("GUI crawler refuses to operate without an item allowlist", async () => {
+  await assert.rejects(() => crawlMinecraftGui(fixture(), {
+    rootCommand: "/menu", readOnlyNavigationOnly: true
+  }), /allowlist/);
+});
+
+test("GUI crawler flags incomplete traversal when the depth cap is reached", async () => {
+  const result = await crawlMinecraftGui(fixture(), {
+    rootCommand: "/menu",
+    readOnlyNavigationOnly: true,
+    allowedItemNames: ["compass", "arrow"],
+    maxStates: 10,
+    maxDepth: 0,
+    maxClicks: 10,
+    waitMs: 50
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.truncated, true);
+});
+
+test("GUI state fingerprint ignores volatile item counts", () => {
+  const one = guiStateFingerprint({ title: "Menu", slots: [{ slot: 1, name: "paper", count: 1 }] });
+  const two = guiStateFingerprint({ title: " MENU ", slots: [{ slot: 1, name: "PAPER", count: 64 }] });
+  assert.equal(one, two);
+});
