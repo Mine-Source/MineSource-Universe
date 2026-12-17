@@ -339,12 +339,25 @@ export function validateRuntimeManifest(manifest) {
     if(Array.isArray(scenario.platforms)&&scenario.platforms.length===0)
       errors.push(scenario.id+" platforms cannot be an empty array.");
     for(const step of scenario.steps||[]) {
-      if(!["console-command","player-command","player-chat","fuzz-command","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
+      if(!["console-command","player-command","player-chat","fuzz-command","gui-crawl","click-slot","close-window","wait","disconnect","reconnect"].includes(step.action))
         errors.push(scenario.id+" has unsupported runtime action "+step.action);
       if(step.actor!=="console"&&!actorIds.has(step.actor))
         errors.push(scenario.id+" references unknown actor "+step.actor);
       if(step.action==="console-command"&&step.actor!=="console")
         errors.push(scenario.id+" console-command must use the console actor.");
+      if(step.action==="gui-crawl") {
+        if(step.actor==="console") errors.push(scenario.id+" gui-crawl requires a player actor.");
+        if(step.readOnlyNavigationOnly!==true) errors.push(scenario.id+" gui-crawl must explicitly acknowledge read-only navigation.");
+        if(!/^\\/[A-Za-z0-9_./ -]{1,120}$/.test(String(step.rootCommand||"")))
+          errors.push(scenario.id+" gui-crawl requires a safe rootCommand.");
+        if(!Array.isArray(step.allowedItemNames)||step.allowedItemNames.length===0)
+          errors.push(scenario.id+" gui-crawl requires an explicit allowedItemNames list.");
+        for(const name of step.allowedItemNames||[]) if(!/^[a-z0-9_]+$/i.test(String(name)))
+          errors.push(scenario.id+" gui-crawl has an invalid navigation item name: "+name);
+        const guiLimits=[["maxStates",1,500],["maxDepth",0,10],["maxClicks",1,2000],["waitMs",50,1500]];
+        for(const [key,min,max] of guiLimits) if(step[key]!==undefined&&(!Number.isInteger(step[key])||step[key]<min||step[key]>max))
+          errors.push(scenario.id+" gui-crawl "+key+" must be between "+min+" and "+max+".");
+      }
       if(step.action==="fuzz-command") {
         const template=String(step.template||"");
         const maxPayloadLength=Number(step.maxPayloadLength??180);
