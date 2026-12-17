@@ -6,6 +6,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+test("manifest inspection rejects oversized scenario collections before validation",()=>{
+  const result=inspectManifest({
+    runnerContract:3,schemaVersion:1,
+    plugin:{id:"x",repository:"Mine-Source/x"},
+    scenarios:Array.from({length:501},(_,i)=>({id:"scenario-"+i}))
+  });
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(error=>error.includes("scenarios has 501 entries; maximum is 500")));
+});
+test("manifest inspection rejects actor counts beyond the runtime resource budget",()=>{
+  const result=inspectManifest({
+    runnerContract:3,schemaVersion:1,
+    plugin:{id:"x",repository:"Mine-Source/x"},
+    execution:{actors:Array.from({length:66},(_,i)=>({id:"actor-"+i,role:"player"}))}
+  });
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(error=>error.includes("execution.actors has 66 entries; maximum is 65")));
+});
 test("manifest inspection blocks missing Spigot target",()=>{
   const result=inspectManifest({runnerContract:3,schemaVersion:1,plugin:{id:"x",repository:"Mine-Source/x"},
     platforms:[{name:"Paper",required:true}]});
