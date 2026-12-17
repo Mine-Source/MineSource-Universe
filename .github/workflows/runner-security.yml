@@ -2,7 +2,7 @@ name: Analyze Universal Runner Security
 
 on:
   push:
-    branches: [main, 'feat/universal-production-assurance-runner-v1']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
