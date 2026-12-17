@@ -1,19 +1,5 @@
 import crypto from "node:crypto";
 
-const sleep = (ms, signal) => new Promise((resolve, reject) => {
-  if (signal?.aborted) return reject(signal.reason || new Error("GUI crawl aborted."));
-  const timer = setTimeout(done, ms);
-  function done() {
-    signal?.removeEventListener("abort", abort);
-    resolve();
-  }
-  function abort() {
-    clearTimeout(timer);
-    reject(signal.reason || new Error("GUI crawl aborted."));
-  }
-  signal?.addEventListener("abort", abort, { once: true });
-});
-
 function normalized(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
