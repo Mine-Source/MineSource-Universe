@@ -10,7 +10,7 @@ test("fuzz corpus is deterministic and includes edge-case families",()=>{
   assert.ok(first.some(value=>value.includes("../")));
   assert.ok(first.some(value=>value.includes("NaN")));
   assert.ok(first.some(value=>value.includes("😀")));
-  assert.ok(first.every(value=>Array.from(value).length<=64));
+  assert.ok(first.every(value=>value.length<=64));
 });
 test("fuzz corpus rejects invalid iteration and payload budgets",()=>{
   assert.throws(()=>generateFuzzInputs({iterations:0}),/between 1 and 1000/);
@@ -38,4 +38,9 @@ test("fuzz-command rejects templates without exactly one placeholder",async()=>{
   const manifest={execution:{actors:[{id:"attacker",role:"admin",permissions:["*"]}]},messagePolicies:[]};
   const adapter=createMinecraftScenarioAdapter({server,actors:new Map([["attacker",client]]),manifest});
   await assert.rejects(()=>adapter.execute({actor:"attacker",action:"fuzz-command",template:"/warp value",iterations:1}),/exactly one/);
+});
+
+test("fuzz payload budget counts UTF-16 code units, not Unicode code points",()=>{
+  const values=generateFuzzInputs({iterations:40,seed:"unicode-budget",maxPayloadLength:17});
+  assert.ok(values.every(value=>value.length<=17));
 });
