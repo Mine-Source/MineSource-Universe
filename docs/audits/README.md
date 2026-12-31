@@ -13,6 +13,10 @@ Los informes de esta carpeta son snapshots fechados. Cada actualización debe ge
 - [Consolidación y limpieza de Source Economy](../operations/source-economy-repository-consolidation-2026-12-31.md): procedimiento aplicado para auditar PR y branches, consolidar cambios aprobados en `main`, cerrar propuestas obsoletas, retirar ramas mediante allowlist protegida y verificar que no queden PR abiertos ni ramas residuales.
 - [Funcionamiento y operación de MineSourceWeb](../operations/minesourceweb-operation-2026-12-31.md): arquitectura del sitio estático, publicación con GitHub Pages/Actions, catálogo automático de releases, fallback del navegador, QA de Playwright/Lighthouse, mantenimiento y límites de las pruebas.
 
+## Historial técnico de plugins — 2026-12-31
+
+- [Historial técnico, decisiones y lecciones de Source Economy](source-economy-engineering-history-2026-12-31.md): evolución desde EconomyCore, arquitectura, ledger/API, mailbox y recuperación, persistencia, SQL remoto, seguridad, CI, releases, fases, PR merged/cerrados sin merge y pendientes documentales al corte.
+
 ## Reglas de mantenimiento
 
 1. Mantener cada snapshot asociado a una fecha y a los SHAs revisados.
