@@ -17,6 +17,10 @@ Los informes de esta carpeta son snapshots fechados. Cada actualización debe ge
 
 - [Historial técnico, decisiones y lecciones de Source Economy](source-economy-engineering-history-2026-12-31.md): evolución desde EconomyCore, arquitectura, ledger/API, mailbox y recuperación, persistencia, SQL remoto, seguridad, CI, releases, fases, PR merged/cerrados sin merge y pendientes documentales al corte.
 
+## Planificación y trabajo futuro — 2026-12-31
+
+- [Roadmaps y trabajo futuro](../roadmaps/README.md): índice de propuestas e investigación que se retomarán más adelante. El [roadmap e investigación de Source-Core](../roadmaps/source-core-future-work-and-research-2026-12-31.md) registra el plan histórico, las PR no integradas, MobStacking, QA reutilizable y las mejoras pendientes por ownership, respetando la decisión de mantener plugins separados.
+
 ## Reglas de mantenimiento
 
 1. Mantener cada snapshot asociado a una fecha y a los SHAs revisados.
