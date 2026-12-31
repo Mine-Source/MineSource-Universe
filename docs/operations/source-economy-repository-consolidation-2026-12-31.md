@@ -160,3 +160,66 @@ Aplicar el mismo método, no necesariamente la misma lista:
 ## 6. Límites de esta documentación
 
 Este documento registra el procedimiento y el estado que pudo verificarse en GitHub. No afirma que los PR cerrados hayan sido borrados, ni que todos los commits históricos se hayan reescrito dentro de un único commit. La consolidación significa que el trabajo aprobado quedó alcanzable desde `main`; la eliminación de ramas retira referencias redundantes, no borra el historial de commits que siga siendo alcanzable por `main`, tags o releases.
+
+
+## 7. Ejecución desde GitHub Actions (sin ordenador local)
+
+**Sí: la limpieza de Source Economy se ejecutó mediante GitHub Actions dentro del propio GitHub**, usando el workflow del repositorio y el token automático `GITHUB_TOKEN`. No depende de que una persona clone el proyecto ni ejecute comandos desde su PC.
+
+Workflow real:
+`.github/workflows/publish-release.yml`
+
+Archivo de limpieza real:
+`.github/scripts/delete-audited-obsolete-branches.sh`
+
+### Cómo se dispara
+
+El workflow de publicación escucha el evento `workflow_run` cuando termina `Build & Release`. El job solo continúa si se cumplen todas estas condiciones:
+
+- El workflow que terminó fue disparado por un `push`.
+- La rama del commit es `main`.
+- La conclusión del workflow es `success`.
+
+El job comprueba el SHA exacto de `main`, valida la versión y el JAR, verifica el SHA-256 y publica el tag/release. **Después de publicar correctamente**, ejecuta el paso:
+
+```yaml
+- name: Delete audited obsolete branches after successful publication
+  env:
+    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    GH_REPO: ${{ github.repository }}
+  shell: bash
+  run: bash .github/scripts/delete-audited-obsolete-branches.sh
+```
+
+Por tanto, en esta implementación no se añadió un botón `workflow_dispatch`: la limpieza es automática y queda condicionada a una publicación válida desde `main`. No se debe afirmar que este workflow concreto puede lanzarse manualmente desde el botón Run workflow.
+
+### Permisos que hacen posible borrar ramas
+
+El job `publish` declara permisos específicos:
+
+```yaml
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+```
+
+- `contents: write`: permite crear el tag/release y borrar referencias de ramas.
+- `pull-requests: read`: permite consultar PR abiertos y proteger sus ramas head.
+- `actions: read`: permite descargar/consultar el artefacto del workflow de compilación.
+
+El script utiliza `gh api --method DELETE repos/$GH_REPO/git/refs/heads/$encoded` para borrar cada referencia de rama aprobada. Es una operación oficial de la API de GitHub ejecutada desde el runner de GitHub Actions. No es una limitación técnica que requiera hacerlo desde una computadora local.
+
+### Cómo replicar el mecanismo en otro plugin
+
+1. Incorporar un script de limpieza específico del repositorio con allowlist revisada; no copiar nombres de ramas de Source Economy.
+2. Crear o adaptar un workflow que se ejecute con el evento y las condiciones adecuadas para ese proyecto.
+3. Dar al job `contents: write` y, si consulta PR, `pull-requests: read`.
+4. Pasar `GITHUB_TOKEN` como `GH_TOKEN` y el nombre del repositorio como `GH_REPO`.
+5. Hacer que el script compruebe PR abiertos antes de borrar y falle ante ramas no auditadas.
+6. Ejecutar la limpieza solo después del gate que el proyecto haya elegido (por ejemplo, CI verde y publicación correcta).
+7. Revisar el log del job en la pestaña **Actions** y verificar al final las páginas **Branches** y **Pull requests**.
+
+También se pueden borrar ramas individualmente desde la interfaz web de GitHub en **Branches**, usando el control de eliminación de cada rama, y cerrar PR desde su página. Para limpiezas masivas, repetibles y protegidas, el workflow automatizado anterior es preferible porque deja logs y aplica las mismas comprobaciones en cada ejecución.
+
+**Regla operativa para Mine Source:** no decir que ChatGPT no puede limpiar ramas o PR por principio. Si hay acceso autorizado al repositorio mediante las herramientas/conexiones disponibles, o si el repositorio tiene un workflow con permisos suficientes, se puede realizar la auditoría y la limpieza desde GitHub. Si falta autorización, token o permiso, se debe identificar exactamente qué acceso falta; no presentar la operación como imposible.
