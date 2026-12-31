@@ -78,13 +78,13 @@ El alcance que se puede reconstruir con evidencia es:
 El siguiente texto fue proporcionado directamente por el usuario y se conserva como referencia literal de alcance. Es un prompt de corrección del proyecto existente: no pide rehacerlo, incorporar Mob Stacking ni unificar los plugins.
 
 ```text
-## SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA
+# SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA
 
 Trabaja sobre el proyecto actual. NO lo rehagas desde cero ni elimines funcionalidades existentes.
 
 Corrige exclusivamente los problemas encontrados y revisa las áreas relacionadas para evitar errores similares.
 
-### 1. CORREGIR RENDERIZADO DE MENÚS
+## 1. CORREGIR RENDERIZADO DE MENÚS
 
 Revisa `Menu.java`.
 
@@ -100,7 +100,7 @@ Conserva el funcionamiento actual de todos los menús.
 
 Verifica que `filler: false`, los materiales personalizados y las decoraciones funcionen correctamente.
 
-### 2. PERSONALIZACIÓN GUI COMPLETA
+## 2. PERSONALIZACIÓN GUI COMPLETA
 
 Revisa todos los menús y todos sus elementos.
 
@@ -126,11 +126,11 @@ No dupliques textos en Java ni rompas los callbacks de los botones.
 
 No es necesario crear un editor YAML dentro de Minecraft.
 
-### 3. CICLO DE VIDA DE TAREAS
+## 3. CICLO DE VIDA DE TAREAS
 
 Audita todas las tareas programadas por los módulos.
 
-#### ItemStackingModule
+### ItemStackingModule
 
 Actualmente utiliza `runTaskLater()` directamente y no guarda las tareas.
 
@@ -142,11 +142,11 @@ Corrige:
 - Evitar fusiones después de desactivar o recargar el módulo.
 - Evitar referencias innecesarias a entidades y jugadores.
 
-#### GuideModule
+### GuideModule
 
 La apertura automática de `/guide` después de entrar debe cancelarse o ignorarse si el módulo se desactiva antes de ejecutar la tarea.
 
-#### Auditoría general
+### Auditoría general
 
 Busca otros casos similares en todos los módulos.
 
@@ -156,7 +156,7 @@ Utiliza `AbstractModule` siempre que sea apropiado y mejora su gestión de tarea
 
 No canceles tareas globales que pertenezcan al ciclo de vida completo del plugin.
 
-### 4. ENTITYTRACKER
+## 4. ENTITYTRACKER
 
 Mejora la previsibilidad del seguimiento.
 
@@ -172,7 +172,7 @@ Expón claramente cuándo termina la población inicial.
 
 Los consumidores del tracker deben conocer si los datos están completos o todavía se están inicializando.
 
-### 5. ENTITYLIMITER
+## 5. ENTITYLIMITER
 
 Corrige el período de inicialización.
 
@@ -195,7 +195,7 @@ Mantén:
 - Configuración por chunk, radio y mundo.
 - Límites conservadores.
 
-### 6. PROTECCIÓN DE OBJETOS
+## 6. PROTECCIÓN DE OBJETOS
 
 Revisa nuevamente `ProtectionModule`.
 
@@ -209,7 +209,7 @@ Revisa nuevamente `ProtectionModule`.
 
 No añadas escaneos globales de inventarios.
 
-### 7. DOCUMENTACIÓN Y CONFIGURACIÓN
+## 7. DOCUMENTACIÓN Y CONFIGURACIÓN
 
 En `README.md` y `README.en.md`:
 
@@ -222,7 +222,7 @@ En `README.md` y `README.en.md`:
 
 Revisa también entradas obsoletas o sin uso en `menus.yml`, sin eliminar configuraciones válidas.
 
-### 8. REGLAS DE TRABAJO
+## 8. REGLAS DE TRABAJO
 
 - No rehacer el proyecto.
 - No añadir funcionalidades nuevas innecesarias.
@@ -237,7 +237,7 @@ Revisa también entradas obsoletas o sin uso en `menus.yml`, sin eliminar config
 
 Conserva SQLite, Shade, ServicesResourceTransformer y la configuración actual del workflow.
 
-### 9. ENTREGA
+## 9. ENTREGA
 
 Actualiza el proyecto completo y genera `SourceCore.zip`.
 
