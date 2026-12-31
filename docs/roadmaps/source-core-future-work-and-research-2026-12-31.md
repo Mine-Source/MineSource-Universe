@@ -71,7 +71,182 @@ El alcance que se puede reconstruir con evidencia es:
 6. Excluir explícitamente Source-AnticheatVolt.
 7. Tomar Paper/Spigot como plataformas objetivo en aquella auditoría, sin declarar soporte Folia ni forks.
 
-**Nota sobre el prompt:** no se localizó una copia literal del prompt de Claude en los archivos históricos consultables. Por tanto, lo anterior es el alcance reconstruido a partir del informe producido; no debe presentarse como el texto exacto que se envió a Claude. Si reaparece el prompt original, se puede adjuntar como anexo sin reemplazar este registro.
+**Nota sobre el prompt:** el usuario aportó el texto literal del prompt **“SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA”**. Se archiva íntegro en el apartado 3.1 como prompt original para la auditoría/correcciones del proyecto actual. Debe distinguirse del prompt específico que habría originado el informe de integración del 2026-12-19: no hay evidencia suficiente para afirmar que ambos fueran el mismo prompt, y la copia literal de este último continúa sin localizarse. El prompt archivado no autoriza a retomar la unificación; prevalece la decisión permanente de la sección 1.
+
+### 3.1 Prompt original — últimas correcciones y auditoría
+
+El siguiente texto fue proporcionado directamente por el usuario y se conserva como referencia literal de alcance. Es un prompt de corrección del proyecto existente: no pide rehacerlo, incorporar Mob Stacking ni unificar los plugins.
+
+```text
+## SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA
+
+Trabaja sobre el proyecto actual. NO lo rehagas desde cero ni elimines funcionalidades existentes.
+
+Corrige exclusivamente los problemas encontrados y revisa las áreas relacionadas para evitar errores similares.
+
+### 1. CORREGIR RENDERIZADO DE MENÚS
+
+Revisa `Menu.java`.
+
+Actualmente `fillEmpty()` se ejecuta durante la construcción antes de `decorate()`, por lo que los cristales de relleno ocupan los espacios y las decoraciones configuradas en `menus.yml` no pueden colocarse.
+
+Corrige el orden de renderizado:
+
+1. Construir los botones.
+2. Aplicar decoraciones.
+3. Rellenar los espacios restantes.
+
+Conserva el funcionamiento actual de todos los menús.
+
+Verifica que `filler: false`, los materiales personalizados y las decoraciones funcionen correctamente.
+
+### 2. PERSONALIZACIÓN GUI COMPLETA
+
+Revisa todos los menús y todos sus elementos.
+
+Actualmente `Menu.java` aplica la personalización de `menus.yml` principalmente a elementos creados mediante `icon()` e `iconGlow()`.
+
+Hay elementos construidos directamente con `ItemBuilder` que no reciben esa configuración.
+
+Corrige esto.
+
+Quiero que todos los elementos visuales personalizables tengan identificadores estables y admitan, cuando corresponda:
+
+- Material.
+- Posición.
+- Visibilidad.
+- Brillo.
+- Clave de idioma.
+- Nombre y descripción mediante traducciones.
+- Título y filas del menú.
+
+Incluye elementos dinámicos como opciones de idiomas, perfiles, módulos e indicadores de rendimiento.
+
+No dupliques textos en Java ni rompas los callbacks de los botones.
+
+No es necesario crear un editor YAML dentro de Minecraft.
+
+### 3. CICLO DE VIDA DE TAREAS
+
+Audita todas las tareas programadas por los módulos.
+
+#### ItemStackingModule
+
+Actualmente utiliza `runTaskLater()` directamente y no guarda las tareas.
+
+Corrige:
+
+- Registrar las tareas pendientes.
+- Cancelarlas al desactivar el módulo.
+- Comprobar que el módulo sigue activo antes de fusionar.
+- Evitar fusiones después de desactivar o recargar el módulo.
+- Evitar referencias innecesarias a entidades y jugadores.
+
+#### GuideModule
+
+La apertura automática de `/guide` después de entrar debe cancelarse o ignorarse si el módulo se desactiva antes de ejecutar la tarea.
+
+#### Auditoría general
+
+Busca otros casos similares en todos los módulos.
+
+Ninguna tarea de un módulo desactivado debe seguir ejecutando funcionalidades de ese módulo.
+
+Utiliza `AbstractModule` siempre que sea apropiado y mejora su gestión de tareas si resulta necesario.
+
+No canceles tareas globales que pertenezcan al ciclo de vida completo del plugin.
+
+### 4. ENTITYTRACKER
+
+Mejora la previsibilidad del seguimiento.
+
+- Revisa el límite de 1.000 entidades por tick.
+- Evita que el ciclo real exceda excesivamente `tracker-cycle-ticks` en servidores grandes.
+- Mantén un límite de trabajo seguro por tick.
+- Mejora el presupuesto de la carga inicial para que también tenga en cuenta el procesamiento de entidades dentro de cada chunk.
+- No escanees globalmente todas las entidades cada tick.
+- No fuerces cargas de chunks.
+- Conserva el seguimiento incremental y los índices espaciales.
+
+Expón claramente cuándo termina la población inicial.
+
+Los consumidores del tracker deben conocer si los datos están completos o todavía se están inicializando.
+
+### 5. ENTITYLIMITER
+
+Corrige el período de inicialización.
+
+EntityLimiter no debe aplicar límites utilizando contadores incompletos del tracker sin contemplar la población inicial.
+
+Busca una solución eficiente que no realice escaneos globales ni cargue chunks.
+
+Revisa también el cálculo de `per-radius`.
+
+Actualmente el radio configurado en bloques se redondea a chunks y se recorre un cuadrado de chunks. Debe coincidir con la semántica que se muestra al administrador.
+
+No bloquees más apariciones de las configuradas.
+
+Mantén:
+
+- Solo criaturas vivas.
+- Solo los motivos de aparición configurados.
+- NATURAL como comportamiento predeterminado.
+- Exenciones por tipo y mundo.
+- Configuración por chunk, radio y mundo.
+- Límites conservadores.
+
+### 6. PROTECCIÓN DE OBJETOS
+
+Revisa nuevamente `ProtectionModule`.
+
+- Comprueba los inventarios principales, armadura, mano secundaria y cursor.
+- No pierdas unidades.
+- No dupliques objetos.
+- No modifiques inventarios dentro de eventos cuando pueda producir duplicaciones.
+- Conserva la entrega segura de sobrantes.
+- Mantén el comportamiento de detección y división configurable.
+- Corrige el contador `oversizeSplits` para que no contabilice como divisiones los casos donde solo se detecta un stack.
+
+No añadas escaneos globales de inventarios.
+
+### 7. DOCUMENTACIÓN Y CONFIGURACIÓN
+
+En `README.md` y `README.en.md`:
+
+- Cambia las 73 opciones por los 94 ajustes registrados actualmente, si se mantiene ese número después de la revisión.
+- Describe correctamente las capacidades reales de `menus.yml`.
+- Documenta el retraso y las limitaciones reales del seguimiento de entidades.
+- No anuncies garantías que el código no pueda ofrecer.
+- Mantén Paper 1.21.11 y Java 21 como requisitos.
+- Mantén declarada la incompatibilidad con Spigot.
+
+Revisa también entradas obsoletas o sin uso en `menus.yml`, sin eliminar configuraciones válidas.
+
+### 8. REGLAS DE TRABAJO
+
+- No rehacer el proyecto.
+- No añadir funcionalidades nuevas innecesarias.
+- No añadir Mob Stacking.
+- No añadir JUnit, Mockito, Surefire ni `src/test`.
+- No añadir pruebas automatizadas.
+- No ejecutar Maven ni Gradle.
+- No generar JAR local.
+- No afirmar que se compiló.
+- GitHub Actions sigue siendo responsable de la compilación real.
+- Realiza una auditoría estática de imports, clases, métodos, dependencias, recursos y ciclo de vida.
+
+Conserva SQLite, Shade, ServicesResourceTransformer y la configuración actual del workflow.
+
+### 9. ENTREGA
+
+Actualiza el proyecto completo y genera `SourceCore.zip`.
+
+Comprueba que el ZIP contiene el código fuente, pom.xml, configuraciones, traducciones, README, LICENSE y GitHub Actions.
+
+No envíes avances ni explicaciones largas.
+
+Entrega únicamente el ZIP actualizado y una confirmación breve.
+```
 
 ### Limitación temporal
 
