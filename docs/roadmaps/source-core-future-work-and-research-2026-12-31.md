@@ -6,21 +6,25 @@
 **Versión Maven en main:** `1.0.11`  
 **Rama de trabajo adicional observada:** `maintenance/recover-preference-load-ci-20261231`  
 **HEAD de esa rama:** `6d78cee5d9d7ce33e400cf7fef300652b348cb08`  
-**Propósito:** guardar el trabajo futuro, la investigación y los criterios de diseño para retomarlos más adelante, sin ejecutar ahora cambios en Source-Core.
+**Propósito:** guardar las mejoras futuras que sí correspondan a Source-Core y archivar la investigación histórica. La consolidación de todos los plugins en Source-Core está cancelada permanentemente y queda excluida de cualquier roadmap.
 
-> Este documento es un backlog y archivo de investigación. No es una autorización para fusionar ramas, publicar releases, consolidar plugins ni comenzar las fases de implementación. Las observaciones de integración se originaron en una rama histórica y deben revalidarse contra el código actual antes de convertirlas en tareas.
+> **DECISIÓN PERMANENTE — UNIFICACIÓN CANCELADA:** nunca se volverá a unificar el ecosistema Mine-Source en un único JAR, plugin, repositorio o ciclo de módulos dentro de Source-Core. La propuesta fue cancelada y no forma parte del trabajo futuro. La PR #21 y sus ramas son exclusivamente antecedentes archivados: no reabrirlas, no continuarlas, no hacer cherry-pick de su arquitectura y no convertirlas en un plan de implementación. Cada plugin seguirá siendo independiente. Este documento no autoriza fusiones, releases ni cambios de código.
 
-## 1. Decisión de arquitectura vigente
+## 1. Decisión permanente de arquitectura — no unificar
 
-La dirección vigente de Mine-Source es **mantener los plugins separados**, como estaban antes de la propuesta de consolidación.
+<badge>DECISIÓN DEFINITIVA</badge>
+
+**La unificación de todos los plugins en Source-Core está cancelada y no se hará nunca.** No es una pausa, no está aplazada y no es una opción futura. No volver a proponer una migración global hacia un único JAR SourceCore, una base de código monolítica o un ciclo de módulos compartidos que absorba los demás plugins.
+
+La arquitectura vigente y permanente de Mine-Source es **mantener cada plugin separado**, con su propio repositorio, identidad, ciclo de vida, responsabilidades y releases.
 
 - Source-Core se mantiene como plugin propio para sus responsabilidades de núcleo, utilidades, rendimiento y protección.
 - Source-Economy, Source-Chat, Source-Warp, Source-Admin, Source-Games, Source-Cosmetics y los demás plugins conservan su repositorio, identidad, ciclo de vida y alcance.
-- No reintroducir el proyecto de migración que pretendía convertir todo el ecosistema en un único JAR SourceCore.
+- Prohibición permanente: no reintroducir, reiniciar, reconstruir ni sustituir por otro nombre el proyecto de migración que pretendía convertir todo el ecosistema en un único JAR SourceCore.
 - No convertir integraciones entre plugins ni problemas de conflictos cruzados en fases de desarrollo de Source-Chat o Source-Economy. Los conflictos entre plugins se investigan y resuelven por separado.
 - Una API compartida o una integración opcional no justifica acoplar los plugins ni trasladar sus módulos a Source-Core.
 
-Esta decisión posterior prevalece sobre las propuestas históricas que planteaban unificar los seis plugins en SourceCore. La propuesta se conserva como antecedente técnico, no como hoja de ruta activa.
+Esta decisión es definitiva y prevalece sobre cualquier documento, prompt de Claude, investigación, rama o PR anterior que propusiera unificar plugins. La propuesta se conserva únicamente para explicar el historial y evitar repetir ese trabajo. **No debe aparecer como tarea pendiente, fase futura, alternativa arquitectónica ni recomendación.**
 
 ## 2. Estado del repositorio al corte
 
@@ -73,13 +77,17 @@ El alcance que se puede reconstruir con evidencia es:
 
 La auditoría evaluaba un diseño de SourceCore que pretendía absorber funcionalidades de otros plugins. Sus etiquetas “parcial/ausente” describen ese snapshot, no el estado actual de los repositorios autónomos. En particular, no deben utilizarse como una lista de defectos actuales de Source-Economy: el plugin independiente avanzó y tiene su propio historial y documentación.
 
-## 4. Propuesta histórica de SourceCore unificado: PR #21
+## 4. Archivo histórico — propuesta de unificación cancelada permanentemente (PR #21)
+
+<badge color="danger">CANCELADA — NO RETOMAR</badge>
+
+Esta sección existe solo como registro histórico. **El proyecto está descartado definitivamente y no debe ejecutarse, reabrirse, continuarse ni usarse como arquitectura objetivo en el futuro.** Se documenta el contenido únicamente para reconocer cambios antiguos y prevenir que se incorporen accidentalmente.
 
 **PR #21:** [feat(core): establish unified service and module lifecycle foundation](https://github.com/Mine-Source/Source-Core/pull/21)  
 Estado consultado: cerrada sin merge el 2026-12-20.  
 Rama histórica: `integration/unified-platform-foundation`.
 
-La propuesta pretendía reunir el ecosistema en un solo JAR, con módulos configurables y servicios comunes. El alcance registrado incluía:
+La propuesta cancelada pretendía reunir el ecosistema en un solo JAR, con módulos configurables y servicios comunes. El siguiente inventario describe lo que se llegó a proponer; no es backlog, recomendación ni especificación para construirlo:
 
 ### Plataforma compartida
 
@@ -113,7 +121,7 @@ La propuesta pretendía reunir el ecosistema en un solo JAR, con módulos config
 - Build, escenarios con jugadores simulados, inyección de fallos de migración/recuperación, fuzz/seguridad, soak de rendimiento y matriz de compatibilidad aún eran puertas de validación.
 - El último intento automático de build/load se canceló al avanzar la rama. La PR no afirmó certificación final.
 
-**Decisión vigente:** no retomar esta unificación. Si alguna idea sigue siendo útil, implementarla o documentarla en el plugin independiente que sea su dueño, con API/integración opcional cuando proceda.
+**Resolución definitiva:** PR #21 permanece como antecedente cerrado sin merge. No reabrirla, no reconstruir la rama `integration/unified-platform-foundation`, no migrar plugins al JAR de Source-Core y no implementar la plataforma unificada. Si alguna idea técnica aislada sigue siendo útil, solo podrá evaluarse dentro del repositorio independiente al que pertenezca; nunca como paso para unificar plugins.
 
 ## 5. QA reutilizable: investigación y decisiones
 
@@ -272,9 +280,9 @@ El informe no identificaba minijuegos concretos completos y sugería 1v1, duelos
 
 Los modos de juego pertenecen a Source-Games.
 
-## 8. Orden recomendado para futuras sesiones
+## 8. Orden recomendado para futuras sesiones de Source-Core independiente
 
-Cuando el usuario decida retomar Source-Core, seguir este orden sin abrir ramas/PR por duplicado:
+Cuando el usuario decida retomar el trabajo propio de Source-Core, seguir este orden sin abrir ramas/PR por duplicado y sin alterar la independencia de los demás plugins:
 
 ### Bloque A — reanudar desde el estado real
 
@@ -310,7 +318,7 @@ Mantener pruebas de servidor, stress, crash/recovery, compatibilidad y soak para
 
 ## 9. Reglas de continuidad y preferencias del proyecto
 
-- Mantener plugins independientes; no consolidar todo en Source-Core.
+- Mantener plugins independientes como decisión permanente e irreversible del roadmap. Nunca consolidar el ecosistema en Source-Core ni trasladar a Source-Core los módulos que pertenecen a otros plugins.
 - No modificar main, cerrar PR, borrar ramas, integrar cambios ni publicar releases como efecto colateral de documentar.
 - Auditar checkpoints existentes antes de crear una nueva rama o PR.
 - No cherry-pickear ramas históricas en bloque.
@@ -338,4 +346,4 @@ Mantener pruebas de servidor, stress, crash/recovery, compatibilidad y soak para
 - El texto literal del prompt Claude no fue localizado; el alcance reconstruido está descrito en la sección 3.
 
 ---
-**Política de actualización:** cada futura modificación del roadmap debe añadir fecha, fuente, estado y evidencia. Mantener los snapshots históricos. Antes de implementar una sugerencia antigua, revalidarla contra el repositorio independiente actual y contra la decisión vigente de mantener los plugins separados.
+**Política de actualización:** cada futura modificación del roadmap debe añadir fecha, fuente, estado y evidencia. Mantener los snapshots históricos. La decisión de no unificar es permanente: no se modifica mediante una actualización ordinaria del roadmap. Las mejoras nuevas deben asignarse al plugin independiente que sea su dueño. Antes de implementar una sugerencia antigua, revalidarla contra el repositorio independiente actual. La PR #21 solo puede citarse como historial cancelado, nunca como tarea futura.
