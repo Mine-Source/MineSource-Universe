@@ -4,7 +4,7 @@ Esta carpeta conserva propuestas, investigación y backlog para futuras sesiones
 
 ## Source-Core
 
-- [Source-Core — actualizaciones futuras, continuidad e investigación](source-core-future-work-and-research-2026-12-31.md): decisión de mantener plugins separados, estado GitHub al 2026-12-31, planes históricos, PR cerradas sin merge, investigación de QA y MobStacking, brechas históricas por plugin y orden recomendado para retomar el trabajo.
+- **Source-Core — actualizaciones futuras e investigación**: [roadmap y continuidad](source-core-future-work-and-research-2026-12-31.md). La unificación de todos los plugins dentro de Source-Core está **cancelada permanentemente y nunca se hará**. La PR #21 aparece solo como antecedente histórico; no es una tarea futura. El resto del documento recoge el estado del repo, la QA propuesta, MobStacking y las mejoras que corresponden a cada plugin independiente.
 
 ## Reglas de uso
 
