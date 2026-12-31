@@ -75,7 +75,7 @@ El alcance que se puede reconstruir con evidencia es:
 
 ### 3.1 Próxima actualización de Source-Core — alcance pendiente
 
-<badge>PRÓXIMA ACTUALIZACIÓN · PENDIENTE DE EJECUCIÓN</badge>
+**ESTADO: PRÓXIMA ACTUALIZACIÓN · PENDIENTE DE EJECUCIÓN**
 
 Este prompt define el siguiente trabajo que debe realizarse sobre el Source-Core actual. Debe retomarse como un bloque de correcciones y auditoría estática, respetando el código y las funcionalidades existentes. No se ha declarado completado ni se ha aplicado todavía.
 
