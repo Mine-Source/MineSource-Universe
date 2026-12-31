@@ -8,6 +8,10 @@ Los informes de esta carpeta son snapshots fechados. Cada actualización debe ge
 - [Ledger de pull requests](2026-12-16-pull-request-ledger.json): los 146 PR existentes en los ocho repositorios al corte, incluyendo estado, draft, branch head/base y timestamps.
 - [Inventario de pruebas](2026-12-16-test-inventory.json): SHA de main, número de archivos, paths de tests, workflows y scripts/harness detectados. Los conteos son inventario, no coverage.
 
+## Procedimiento operativo documentado — 2026-12-31
+
+- [Consolidación y limpieza de Source Economy](../operations/source-economy-repository-consolidation-2026-12-31.md): procedimiento aplicado para auditar PR y branches, consolidar cambios aprobados en `main`, cerrar propuestas obsoletas, retirar ramas mediante allowlist protegida y verificar que no queden PR abiertos ni ramas residuales.
+
 ## Reglas de mantenimiento
 
 1. Mantener cada snapshot asociado a una fecha y a los SHAs revisados.
