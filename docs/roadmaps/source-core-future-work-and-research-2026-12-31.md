@@ -55,7 +55,7 @@ Esta decisión es definitiva y prevalece sobre cualquier documento, prompt de Cl
 - La rama temporal de esa PR no aparece en la lista actual de ramas; no reutilizarla ni aplicar commits antiguos sin comparar contra main.
 - La corrección de Adventure para Paper 26 debe volver a evaluarse desde main si continúa siendo necesaria. No asumir que la PR #22 está integrada.
 
-## 3. La auditoría original y el prompt de Claude
+## 3. Investigación histórica y siguiente actualización de Source-Core
 
 ### Resultado de investigación recuperado
 
@@ -71,11 +71,13 @@ El alcance que se puede reconstruir con evidencia es:
 6. Excluir explícitamente Source-AnticheatVolt.
 7. Tomar Paper/Spigot como plataformas objetivo en aquella auditoría, sin declarar soporte Folia ni forks.
 
-**Nota sobre el prompt:** el usuario aportó el texto literal del prompt **“SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA”**. Se archiva íntegro en el apartado 3.1 como prompt original para la auditoría/correcciones del proyecto actual. Debe distinguirse del prompt específico que habría originado el informe de integración del 2026-12-19: no hay evidencia suficiente para afirmar que ambos fueran el mismo prompt, y la copia literal de este último continúa sin localizarse. El prompt archivado no autoriza a retomar la unificación; prevalece la decisión permanente de la sección 1.
+**Nota de estado:** el usuario definió el prompt **“SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA”** como la **siguiente actualización de Source-Core**. Es el próximo bloque de trabajo pendiente para el repositorio independiente `Mine-Source/Source-Core`; no es una tarea histórica ni una actualización ya ejecutada. El contenido literal se conserva a continuación como especificación de esa próxima actualización. La copia del prompt que originó el informe de integración del 2026-12-19 sigue sin localizarse y es un asunto distinto.
 
-### 3.1 Prompt original — últimas correcciones y auditoría
+### 3.1 Próxima actualización de Source-Core — alcance pendiente
 
-El siguiente texto fue proporcionado directamente por el usuario y se conserva como referencia literal de alcance. Es un prompt de corrección del proyecto existente: no pide rehacerlo, incorporar Mob Stacking ni unificar los plugins.
+<badge>PRÓXIMA ACTUALIZACIÓN · PENDIENTE DE EJECUCIÓN</badge>
+
+Este prompt define el siguiente trabajo que debe realizarse sobre el Source-Core actual. Debe retomarse como un bloque de correcciones y auditoría estática, respetando el código y las funcionalidades existentes. No se ha declarado completado ni se ha aplicado todavía.
 
 ```text
 # SOURCECORE — ÚLTIMAS CORRECCIONES Y AUDITORÍA
