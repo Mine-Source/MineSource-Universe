@@ -13,4 +13,4 @@ Esta carpeta conserva propuestas, investigación y backlog para futuras sesiones
 3. No reabrir ni integrar PR/branches obsoletas sin comparación contra el main vigente.
 4. Respetar el ownership independiente de cada plugin Mine-Source.
 5. Actualizar el roadmap al terminar cada bloque futuro, dejando evidencia y validación.
-6. El prompt literal de correcciones y auditoría aportado por el usuario está archivado en la sección 3.1 del roadmap de Source-Core; el prompt distinto de la auditoría de integración del 2026-12-19 sigue sin copia literal localizada.
+6. El prompt literal de la próxima actualización de Source-Core se conserva en la sección 3.1 como trabajo pendiente; no debe confundirse con el prompt histórico de la auditoría de integración del 2026-12-19.
