@@ -23,3 +23,9 @@ El runner debe publicarse con tags inmutables (por ejemplo, `v1.0.0`) y cada rep
 ## Retención
 
 Conservar reportes de cada release y de cada regresión. Para cargas grandes, guardar artefactos en GitHub Actions y mantener en este repositorio solo índices, resúmenes y contratos; evitar subir logs enormes o binarios al historial Git.
+
+
+## Auditorías de operaciones realizadas
+
+- [Source Economy — consolidación y limpieza del repositorio (2026-12-31)](operations/source-economy-repository-consolidation-2026-12-31.md).
+- [Source-Core — mantenimiento, PR #23 y limpieza de ramas (2026-12-31)](operations/source-core-maintenance-and-branch-cleanup-2026-12-31.md).
