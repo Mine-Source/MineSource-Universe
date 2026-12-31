@@ -12,7 +12,7 @@
 
 ## 1. Decisión permanente de arquitectura — no unificar
 
-<badge>DECISIÓN DEFINITIVA</badge>
+**DECISIÓN DEFINITIVA — NO SE HARÁ**
 
 **La unificación de todos los plugins en Source-Core está cancelada y no se hará nunca.** No es una pausa, no está aplazada y no es una opción futura. No volver a proponer una migración global hacia un único JAR SourceCore, una base de código monolítica o un ciclo de módulos compartidos que absorba los demás plugins.
 
@@ -79,7 +79,7 @@ La auditoría evaluaba un diseño de SourceCore que pretendía absorber funciona
 
 ## 4. Archivo histórico — propuesta de unificación cancelada permanentemente (PR #21)
 
-<badge color="danger">CANCELADA — NO RETOMAR</badge>
+**REGISTRO HISTÓRICO: CANCELADA DEFINITIVAMENTE — PROHIBIDO RETOMAR**
 
 Esta sección existe solo como registro histórico. **El proyecto está descartado definitivamente y no debe ejecutarse, reabrirse, continuarse ni usarse como arquitectura objetivo en el futuro.** Se documenta el contenido únicamente para reconocer cambios antiguos y prevenir que se incorporen accidentalmente.
 
