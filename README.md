@@ -63,3 +63,8 @@ El estado al 16 de diciembre de 2026 es de evaluación en curso: ningún plugin 
 ## Política obligatoria de plataformas
 
 Los ocho plugins Bukkit del ecosistema deben soportar **Paper y Spigot**. Ambos son objetivos obligatorios de compilación y pruebas de runtime; declarar una plataforma en el catálogo expresa el objetivo requerido, no una certificación ya obtenida. **Purpur** puede añadirse como plataforma adicional. **Velocity está permitido únicamente para el módulo proxy de Source-AnticheatVolt** y no se habilita para los otros siete plugins por ahora. Ninguna plataforma adicional sustituye Paper o Spigot. Consulta [la política de compatibilidad](docs/platform-compatibility.md).
+
+
+## Operación de sitios web del ecosistema
+
+- [TierraPrometidaWeb — operación, configuración y despliegue (2026-12-31)](docs/operations/tierraprometidaweb-operation-2026-12-31.md): decisiones visuales, IP final, configuración central, enlaces, activos SVG, PRs, reversión de botones, publicación GitHub Pages y pendientes de validación.

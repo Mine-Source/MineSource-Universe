@@ -29,3 +29,6 @@ Conservar reportes de cada release y de cada regresión. Para cargas grandes, gu
 
 - [Source Economy — consolidación y limpieza del repositorio (2026-12-31)](operations/source-economy-repository-consolidation-2026-12-31.md).
 - [Source-Core — mantenimiento, PR #23 y limpieza de ramas (2026-12-31)](operations/source-core-maintenance-and-branch-cleanup-2026-12-31.md).
+
+
+- [TierraPrometidaWeb — operación del sitio y despliegue (2026-12-31)](operations/tierraprometidaweb-operation-2026-12-31.md): documentación del sitio estático de la network, valores configurables, páginas, recursos gráficos, historial de PR, IP final y ejecución de GitHub Pages.

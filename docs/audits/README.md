@@ -28,3 +28,6 @@ Los informes de esta carpeta son snapshots fechados. Cada actualización debe ge
 3. Separar defectos de producto, errores del harness y cobertura pendiente.
 4. No elevar un plugin a Production Assurance Passed hasta satisfacer los release gates de Universe.
 5. Enlazar los artefactos completos de Actions; conservar en Universe el índice, resumen, hashes y limitaciones.
+
+
+- [TierraPrometidaWeb — operación, configuración y despliegue](../operations/tierraprometidaweb-operation-2026-12-31.md): snapshot del sitio estático, diseño acordado, fuente central de configuración, IP `mc.tierraprometida.info`, recursos SVG locales, historial de PR, despliegue y tareas pendientes.

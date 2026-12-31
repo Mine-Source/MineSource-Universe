@@ -115,6 +115,10 @@
     {
       "repository": "Mine-Source/Source-Litebans-Test-Private",
       "reason": "Private compatibility-test asset repository; not a distributable plugin."
+    },
+    {
+      "repository": "Mine-Source/tierraprometidaweb",
+      "reason": "Website for the TierraPrometida Minecraft network; not a distributable Minecraft plugin."
     }
   ]
 }
